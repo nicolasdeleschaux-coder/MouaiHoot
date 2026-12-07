@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>MouaHoot! v4.1 — Quiz Interactif Temps Réel</title>
+  <title>MouaHoot! v4.2 — Quiz Interactif Temps Réel</title>
 
   <!-- Tailwind CSS & Google Fonts (Inter) -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -118,6 +118,7 @@
           </div>
           <div class="space-y-3">
             <input id="home-pin-input" type="text" inputmode="numeric" maxlength="6" placeholder="Code PIN à 6 chiffres"
+              onkeydown="if(event.key==='Enter') goToPlayerJoin()"
               class="w-full px-4 py-3.5 rounded-xl bg-slate-900/80 border border-slate-600 focus:border-cyan-400 focus:outline-none text-center text-xl font-black tracking-widest uppercase" />
             <button onclick="goToPlayerJoin()" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:brightness-110 font-extrabold text-white btn-3d">
               Rejoindre en tant que Joueur ▶
@@ -564,9 +565,24 @@
     import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // ==================== VERSION & BUILD CONSTANTS ====================
-    const APP_VERSION = "v4.1";
-    const APP_BUILD_DATE = "07/12/2026 à 21:58";
+    const APP_VERSION = "v4.2";
+    const APP_BUILD_DATE = "07/12/2026 à 21:24";
     document.getElementById("app-version-badge").textContent = `MouaHoot! ${APP_VERSION} • Code du ${APP_BUILD_DATE}`;
+
+    // Configuration PeerJS robuste partagée (STUN Google + Twilio)
+    const PEER_CONFIG = {
+      debug: 1,
+      config: {
+        iceServers: [
+          { urls: "stun:stun.l.google.com:19302" },
+          { urls: "stun:stun1.l.google.com:19302" },
+          { urls: "stun:stun2.l.google.com:19302" },
+          { urls: "stun:stun3.l.google.com:19302" },
+          { urls: "stun:stun4.l.google.com:19302" },
+          { urls: "stun:global.stun.twilio.com:3478" }
+        ]
+      }
+    };
 
     // Carte de France vectorielle intégrée (SVG Data URI - 100% autonome, sans nom de ville)
     const FRANCE_MAP_SVG = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`
@@ -632,10 +648,14 @@
     let hostMuted = false;
     let hostPodiumStep = 0; // 0: none, 1: 3rd, 2: 2nd, 3: 1st
     let hostAmbientYtActiveId = null;
+    let hostNetStatusText = '🟡 Connexion au serveur...';
+    let hostNetStatusClass = 'bg-amber-500/20 border-amber-400/40 text-amber-200';
 
     // Live Player State
     let playerPeer = null;
     let playerConn = null;
+    let playerConnectTimeout = null;
+    let playerIsConnected = false;
     let playerPin = '';
     let playerProfile = { id: '', name: '', avatar: '🦊' };
     let playerCurrentQ = null;
@@ -756,7 +776,7 @@
       el.textContent = msg;
       const container = document.getElementById('toast-container');
       container.appendChild(el);
-      setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.3s'; setTimeout(() => el.remove(), 300); }, 3200);
+      setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.3s'; setTimeout(() => el.remove(), 300); }, 3500);
     }
 
     function showConfirmModal(title, message, onConfirm) {
@@ -811,12 +831,12 @@
     function buildDemoQuiz() {
       return {
         id: 'quiz_' + Date.now(),
-        title: 'Quiz Démo Complet (14 modes — v4.1)',
+        title: 'Quiz Démo Complet (14 modes — v4.2)',
         updatedAt: Date.now(),
         rules: defaultRules(),
         questions: [
           {
-            id: 'q1', type: 'slide', title: 'Bienvenue dans le Quiz Démo MouaHoot! v4.1 🎯',
+            id: 'q1', type: 'slide', title: 'Bienvenue dans le Quiz Démo MouaHoot! v4.2 🎯',
             body: 'Ce quiz vous permet de tester les 14 types d\'écrans disponibles : QCM, Vrai/Faux, Réponse courte, Curseur, Puzzle, Place le pin\'s, Buzzer, Dessin, Sondage, Échelles, Nuage de mots et Question ouverte.',
             timer: 0, pointsMult: 0, mediaType: 'none', mediaUrl: ''
           },
@@ -1872,7 +1892,17 @@
       showToast('Règles, Musique & Jokers mis à jour !', 'success');
     };
 
-    // ==================== HOST LIVE ENGINE (PEERJS) ====================
+    // ==================== HOST LIVE ENGINE (PEERJS ROBUSTE) ====================
+    function updateHostNetStatus(text, styleClass) {
+      hostNetStatusText = text;
+      hostNetStatusClass = styleClass;
+      const el = document.getElementById('host-net-status');
+      if (el) {
+        el.textContent = text;
+        el.className = `inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-xs font-bold ${styleClass}`;
+      }
+    }
+
     function startHostSession(quiz) {
       hostQuiz = quiz;
       if (!hostQuiz.rules) hostQuiz.rules = defaultRules();
@@ -1881,31 +1911,57 @@
       hostPhase = 'lobby';
       hostQIdx = 0;
       hostPodiumStep = 0;
-      hostPin = String(Math.floor(100000 + Math.random() * 900000));
 
-      document.getElementById('host-top-pin').textContent = hostPin;
       document.getElementById('host-q-progress').classList.add('hidden');
       document.getElementById('host-lobby-rules-btn').classList.remove('hidden');
       showView('view-host');
+      initHostPeerWithNewPin();
+    }
+
+    function initHostPeerWithNewPin() {
+      hostPin = String(Math.floor(100000 + Math.random() * 900000));
+      document.getElementById('host-top-pin').textContent = hostPin;
+      updateHostNetStatus('🟡 Connexion au serveur...', 'bg-amber-500/20 border-amber-400/40 text-amber-200');
       renderHostLobby();
 
-      if (hostPeer) { try { hostPeer.destroy(); } catch(e){} }
-      hostPeer = new Peer('mouahoot-' + hostPin);
+      if (hostPeer) { try { hostPeer.destroy(); } catch(e){} hostPeer = null; }
+      hostPeer = new Peer('mouahoot-' + hostPin, PEER_CONFIG);
 
       hostPeer.on('open', () => {
+        updateHostNetStatus('🟢 Salle en ligne — prête pour les smartphones', 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200');
         showToast(`Salle ouverte ! Code PIN : ${hostPin}`, 'success');
-        startBgMusic('lobby');
+        if (hostPhase === 'lobby') startBgMusic('lobby');
       });
 
       hostPeer.on('connection', (conn) => {
         conn.on('data', (msg) => handleHostMessage(conn, msg));
+        conn.on('error', (err) => {
+          console.warn('Host conn error:', err);
+        });
         conn.on('close', () => {
           // Score conservé en mémoire pour permettre la reconnexion
         });
       });
 
+      hostPeer.on('disconnected', () => {
+        updateHostNetStatus('🟠 Reconnexion au serveur...', 'bg-orange-500/20 border-orange-400/40 text-orange-200');
+        if (hostPeer && !hostPeer.destroyed) {
+          setTimeout(() => {
+            if (hostPeer && !hostPeer.destroyed && hostPeer.disconnected) {
+              try { hostPeer.reconnect(); } catch(e) {}
+            }
+          }, 1500);
+        }
+      });
+
       hostPeer.on('error', (err) => {
         console.error('PeerJS Host error:', err);
+        if (err.type === 'unavailable-id') {
+          showToast('Code PIN déjà utilisé, génération d\'un nouveau PIN...', 'warn');
+          initHostPeerWithNewPin();
+          return;
+        }
+        updateHostNetStatus('🔴 Erreur réseau (' + (err.type || 'inconnue') + ')', 'bg-red-500/20 border-red-400/40 text-red-200');
         showToast('Erreur réseau PeerJS : ' + err.type, 'error');
       });
     }
@@ -2022,9 +2078,10 @@
       stage.innerHTML = `
         <div class="w-full max-w-4xl space-y-6 animate-pop">
           <div class="glass rounded-3xl p-6 sm:p-8 flex flex-col md:flex-row items-center justify-between gap-6">
-            <div class="text-center md:text-left">
-              <p class="text-xs font-extrabold uppercase tracking-widest text-fuchsia-300 mb-1">Rejoignez sur votre smartphone</p>
-              <div class="text-5xl sm:text-7xl font-black tracking-widest text-white mb-2">${hostPin}</div>
+            <div class="text-center md:text-left space-y-2">
+              <div id="host-net-status" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-xs font-bold ${hostNetStatusClass}">${hostNetStatusText}</div>
+              <p class="text-xs font-extrabold uppercase tracking-widest text-fuchsia-300 pt-1">Rejoignez sur votre smartphone</p>
+              <div class="text-5xl sm:text-7xl font-black tracking-widest text-white">${hostPin}</div>
               <p class="text-xs text-slate-400 break-all max-w-md">${escapeHTML(joinUrl)}</p>
             </div>
             <div id="host-qrcode" class="bg-white p-3 rounded-2xl shadow-xl"></div>
@@ -2602,7 +2659,7 @@
       openCreatorDashboard();
     };
 
-    // ==================== PLAYER LIVE ENGINE (MOBILE + 112 AVATARS + RECONNECT) ====================
+    // ==================== PLAYER LIVE ENGINE (MOBILE + 112 AVATARS + ROBUST PEERJS) ====================
     const AVATARS = [
       '🦊','🐼','🦁','🐸','🐙','🦄','🤖','👽','🦖','🐝','🦉','🚀',
       '🐶','🐱','🐭','🐹','🐰','🐻','🐨','🐯','🐮','🐷','🐵','🐔',
@@ -2617,8 +2674,43 @@
     ];
     const RANDOM_NAMES = ['SuperRenard', 'TurboPanda', 'QuizNinja', 'ÉclairBleu', 'MaîtreHiboux', 'FuséeCosmique', 'TigreMalin', 'GénieExpress', 'DragonZen', 'ComèteOr'];
 
+    function clearPlayerConnectTimeout() {
+      if (playerConnectTimeout) {
+        clearTimeout(playerConnectTimeout);
+        playerConnectTimeout = null;
+      }
+    }
+
+    function resetPlayerJoinButton(errorMsg = '') {
+      clearPlayerConnectTimeout();
+      const btn = document.getElementById('p-join-btn');
+      const cancelBtn = document.getElementById('p-cancel-btn');
+      const errBox = document.getElementById('p-conn-error');
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Entrer dans la partie ▶';
+      }
+      if (cancelBtn) cancelBtn.classList.add('hidden');
+      if (errBox) {
+        if (errorMsg) {
+          errBox.textContent = errorMsg;
+          errBox.classList.remove('hidden');
+        } else {
+          errBox.classList.add('hidden');
+        }
+      }
+    }
+
+    window.cancelPlayerConnection = () => {
+      clearPlayerConnectTimeout();
+      if (playerConn) { try { playerConn.close(); } catch(e){} playerConn = null; }
+      if (playerPeer) { try { playerPeer.destroy(); } catch(e){} playerPeer = null; }
+      resetPlayerJoinButton('Connexion annulée. Vous pouvez réessayer.');
+    };
+
     window.goToPlayerJoin = (prefillPin = '') => {
-      playerPin = prefillPin || document.getElementById('home-pin-input').value.trim();
+      const rawPin = prefillPin || document.getElementById('home-pin-input')?.value || '';
+      playerPin = String(rawPin).replace(/\D/g, '').slice(0, 6);
       showView('view-player');
       document.getElementById('player-header').classList.add('hidden');
       renderPlayerJoinForm();
@@ -2642,28 +2734,36 @@
           <div>
             <label class="block text-xs font-bold text-slate-300 mb-1">Code PIN (6 chiffres)</label>
             <input id="p-pin" type="text" inputmode="numeric" maxlength="6" value="${escapeHTML(playerPin)}" placeholder="123456"
+              onkeydown="if(event.key==='Enter') document.getElementById('p-name').focus()"
               class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-white/15 text-center text-2xl font-black tracking-widest" />
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-300 mb-1">Votre pseudo (utilisez le même pour vous reconnecter)</label>
             <div class="flex gap-2">
               <input id="p-name" type="text" maxlength="18" value="${escapeHTML(savedName)}" placeholder="Ex: Alex"
+                onkeydown="if(event.key==='Enter') connectPlayerToHost()"
                 class="flex-1 px-4 py-3 rounded-xl bg-slate-900 border border-white/15 font-bold" />
-              <button onclick="pickRandomPseudo()" class="px-3.5 rounded-xl glass-light hover:bg-white/15 text-lg" title="Pseudo aléatoire">🎲</button>
+              <button type="button" onclick="pickRandomPseudo()" class="px-3.5 rounded-xl glass-light hover:bg-white/15 text-lg" title="Pseudo aléatoire">🎲</button>
             </div>
           </div>
           <div>
             <div class="flex items-center justify-between mb-1.5">
               <label class="text-xs font-bold text-slate-300">Votre avatar (<span id="p-chosen-av" class="text-base">${playerProfile.avatar}</span> — ${AVATARS.length} choix)</label>
-              <button onclick="pickRandomAvatar()" class="text-[11px] px-2 py-0.5 rounded-lg glass-light hover:bg-white/15 font-bold">🎲 Aléatoire</button>
+              <button type="button" onclick="pickRandomAvatar()" class="text-[11px] px-2 py-0.5 rounded-lg glass-light hover:bg-white/15 font-bold">🎲 Aléatoire</button>
             </div>
             <div class="grid grid-cols-6 sm:grid-cols-8 gap-1.5 max-h-40 overflow-y-auto p-2 rounded-2xl bg-slate-900/60 border border-white/10">
               ${AVATARS.map(av => `<button type="button" onclick="selectPlayerAvatar('${av}', this)" class="p-avatar-btn text-xl p-1.5 rounded-xl glass-light hover:bg-white/15 ${av===playerProfile.avatar ? 'ring-2 ring-fuchsia-400 bg-fuchsia-500/25' : ''}">${av}</button>`).join('')}
             </div>
           </div>
-          <button id="p-join-btn" onclick="connectPlayerToHost()" class="w-full py-4 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 font-black text-lg btn-3d">
-            Entrer dans la partie ▶
-          </button>
+          <div id="p-conn-error" class="hidden p-3 rounded-xl bg-red-500/20 border border-red-400/40 text-red-200 text-xs font-semibold leading-relaxed"></div>
+          <div class="space-y-2">
+            <button id="p-join-btn" type="button" onclick="connectPlayerToHost()" class="w-full py-4 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 font-black text-lg btn-3d">
+              Entrer dans la partie ▶
+            </button>
+            <button id="p-cancel-btn" type="button" onclick="cancelPlayerConnection()" class="hidden w-full py-2.5 rounded-xl glass-light hover:bg-white/15 text-xs font-bold text-slate-300">
+              ✕ Annuler la connexion
+            </button>
+          </div>
         </div>
       `;
     }
@@ -2695,10 +2795,16 @@
 
     window.connectPlayerToHost = (isReconnect = false) => {
       if (!isReconnect) {
-        const pin = document.getElementById('p-pin')?.value.trim() || playerPin;
-        const name = document.getElementById('p-name')?.value.trim() || playerProfile.name;
-        if (pin.length < 4 || !name) { showToast('Entrez un code PIN et un pseudo.', 'warn'); return; }
-        playerPin = pin;
+        const rawPin = document.getElementById('p-pin')?.value || playerPin;
+        const cleanPin = String(rawPin).replace(/\D/g, '');
+        const name = (document.getElementById('p-name')?.value || playerProfile.name || '').trim();
+        if (cleanPin.length < 4 || !name) {
+          showToast('Entrez un code PIN valide et un pseudo.', 'warn');
+          return;
+        }
+        playerPin = cleanPin;
+        const pinInp = document.getElementById('p-pin');
+        if (pinInp) pinInp.value = cleanPin;
         playerProfile.name = name;
       }
 
@@ -2711,18 +2817,55 @@
       }
       try { localStorage.setItem('mh_player_' + playerPin, JSON.stringify(playerProfile)); } catch(e){}
 
+      playerIsConnected = false;
       const btn = document.getElementById('p-join-btn');
-      if (btn) { btn.disabled = true; btn.textContent = 'Connexion...'; }
+      const cancelBtn = document.getElementById('p-cancel-btn');
+      const errBox = document.getElementById('p-conn-error');
+      if (errBox) errBox.classList.add('hidden');
+      if (btn) { btn.disabled = true; btn.textContent = 'Connexion en cours...'; }
+      if (cancelBtn) cancelBtn.classList.remove('hidden');
 
-      if (playerPeer) { try { playerPeer.destroy(); } catch(e){} }
-      playerPeer = new Peer();
+      clearPlayerConnectTimeout();
+      if (playerConn) { try { playerConn.close(); } catch(e){} playerConn = null; }
+      if (playerPeer) { try { playerPeer.destroy(); } catch(e){} playerPeer = null; }
+
+      // Timeout de sécurité de 12 secondes pour éviter tout blocage infini
+      playerConnectTimeout = setTimeout(() => {
+        if (!playerIsConnected) {
+          if (playerConn) { try { playerConn.close(); } catch(e){} playerConn = null; }
+          if (playerPeer) { try { playerPeer.destroy(); } catch(e){} playerPeer = null; }
+          const helpMsg = `Délai dépassé pour la salle ${playerPin}. Vérifiez le code PIN, assurez-vous que la salle est bien ouverte (🟢) sur le PC hôte, désactivez tout VPN ou testez en Wi-Fi / 4G.`;
+          showToast('Connexion impossible (délai dépassé).', 'error');
+          resetPlayerJoinButton(helpMsg);
+        }
+      }, 12000);
+
+      playerPeer = new Peer(PEER_CONFIG);
+
       playerPeer.on('open', () => {
-        playerConn = playerPeer.connect('mouahoot-' + playerPin);
+        playerConn = playerPeer.connect('mouahoot-' + playerPin, { reliable: true });
+
         playerConn.on('open', () => {
           playerConn.send({ type: 'join', playerId: playerProfile.id, name: playerProfile.name, avatar: playerProfile.avatar });
         });
+
         playerConn.on('data', handlePlayerMessage);
+
+        playerConn.on('error', (err) => {
+          console.error('Player conn error:', err);
+          if (!playerIsConnected) {
+            showToast('Erreur de connexion à la salle.', 'error');
+            resetPlayerJoinButton('Impossible d\'établir le tunnel avec le PC hôte. Vérifiez le Wi-Fi/4G ou désactivez un éventuel VPN.');
+          }
+        });
+
         playerConn.on('close', () => {
+          clearPlayerConnectTimeout();
+          if (!playerIsConnected) {
+            resetPlayerJoinButton('La connexion a été fermée avant l\'entrée dans la salle. Vérifiez le code PIN et réessayez.');
+            return;
+          }
+          playerIsConnected = false;
           showToast('Connexion interrompue. Cliquez pour vous reconnecter sans perdre vos points.', 'warn');
           document.getElementById('player-stage').innerHTML = `
             <div class="glass rounded-3xl p-8 text-center space-y-4 animate-pop">
@@ -2734,14 +2877,29 @@
           `;
         });
       });
-      playerPeer.on('error', () => {
-        showToast('Impossible de trouver la salle ' + playerPin, 'error');
-        if (btn) { btn.disabled = false; btn.textContent = 'Entrer dans la partie ▶'; }
+
+      playerPeer.on('disconnected', () => {
+        if (!playerIsConnected) {
+          showToast('Connexion au serveur interrompue.', 'warn');
+          resetPlayerJoinButton('Le serveur de connexion ne répond pas. Vérifiez votre accès Internet et réessayez.');
+        }
+      });
+
+      playerPeer.on('error', (err) => {
+        console.error('Player peer error:', err);
+        let msg = `Impossible de trouver la salle ${playerPin}. Vérifiez le code PIN et que le PC hôte affiche bien « 🟢 Salle en ligne ».`;
+        if (err.type === 'network' || err.type === 'server-error') {
+          msg = 'Erreur réseau : impossible de joindre le serveur PeerJS. Vérifiez votre connexion Internet ou désactivez votre VPN.';
+        }
+        showToast('Connexion échouée (' + (err.type || 'erreur') + ').', 'error');
+        resetPlayerJoinButton(msg);
       });
     };
 
     function handlePlayerMessage(msg) {
       if (msg.type === 'joined') {
+        playerIsConnected = true;
+        clearPlayerConnectTimeout();
         playerProfile.id = msg.player.id;
         playerProfile.name = msg.player.name || playerProfile.name;
         playerJokers = msg.player.jokers || { fifty: 0, x2: 0, shield: 0 };
@@ -2761,6 +2919,7 @@
         `;
       }
       else if (msg.type === 'kicked') {
+        playerIsConnected = false;
         showToast('Vous avez été expulsé de la salle.', 'error');
         showView('view-home');
       }
@@ -3077,12 +3236,18 @@
       tick();
     }
 
-    // ==================== URL PIN AUTO-DETECT ====================
-    window.addEventListener('DOMContentLoaded', () => {
+    // ==================== URL PIN AUTO-DETECT (COMPATIBLE MODULE) ====================
+    function initFromUrl() {
       const params = new URLSearchParams(window.location.search);
       const urlPin = params.get('pin');
       if (urlPin) goToPlayerJoin(urlPin);
-    });
+    }
+
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', initFromUrl);
+    } else {
+      initFromUrl();
+    }
   </script>
 </body>
 </html>
