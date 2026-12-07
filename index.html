@@ -1,0 +1,2495 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MouaHoot! v4.0 — Quiz Interactif Temps Réel</title>
+
+  <!-- Tailwind CSS & Google Fonts (Inter) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+  <!-- PeerJS (WebRTC Live Multiplayer) & QRCode.js -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <style>
+    * { font-family: 'Inter', sans-serif; box-sizing: border-box; }
+    body {
+      background: radial-gradient(circle at top left, #2e1065, #0f172a 55%, #1e1b4b);
+      color: #f8fafc;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .glass {
+      background: rgba(30, 27, 75, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .glass-light {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .btn-3d {
+      transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
+      box-shadow: 0 4px 0 rgba(0,0,0,0.35);
+    }
+    .btn-3d:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 rgba(0,0,0,0.35);
+    }
+    .btn-3d:disabled { opacity: 0.45; cursor: not-allowed; }
+    .kahoot-red { background: #e21b3c; }
+    .kahoot-blue { background: #1368ce; }
+    .kahoot-yellow { background: #d89e00; }
+    .kahoot-green { background: #26890c; }
+    .touch-none-canvas { touch-action: none; user-select: none; -webkit-user-select: none; }
+    @keyframes popIn {
+      0% { transform: scale(0.85); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop { animation: popIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    @keyframes pulseBuzz {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+      50% { box-shadow: 0 0 0 24px rgba(239, 68, 68, 0); }
+    }
+    .buzz-pulse { animation: pulseBuzz 1.6s infinite; }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: rgba(15,23,42,0.4); }
+    ::-webkit-scrollbar-thumb { background: rgba(139,92,246,0.5); border-radius: 99px; }
+  </style>
+</head>
+<body class="antialiased selection:bg-fuchsia-500 selection:text-white">
+
+  <!-- ==================== TOAST & MODAL CONTAINERS ==================== -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+  <div id="custom-modal-overlay" class="fixed inset-0 z-[90] bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div id="custom-modal-box" class="glass rounded-2xl max-w-md w-full p-6 shadow-2xl animate-pop">
+      <h3 id="custom-modal-title" class="text-xl font-extrabold text-white mb-2">Confirmation</h3>
+      <p id="custom-modal-message" class="text-slate-300 text-sm mb-6"></p>
+      <div class="flex justify-end gap-3">
+        <button id="custom-modal-cancel" class="px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 font-semibold text-sm">Annuler</button>
+        <button id="custom-modal-confirm" class="px-4 py-2 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-500 font-bold text-sm">Confirmer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confetti Canvas -->
+  <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-[80] hidden"></canvas>
+
+  <!-- ==================== VIEW 1: HOME SCREEN ==================== -->
+  <section id="view-home" class="min-h-screen flex flex-col items-center justify-between p-4 sm:p-8">
+    <div class="w-full max-w-4xl flex justify-between items-center">
+      <div class="flex items-center gap-2">
+        <span class="text-3xl">🎯</span>
+        <span class="font-black text-2xl tracking-tight bg-gradient-to-r from-fuchsia-400 to-cyan-300 bg-clip-text text-transparent">MouaHoot!</span>
+      </div>
+      <div id="home-user-pill" class="hidden items-center gap-2 glass-light px-3 py-1.5 rounded-full text-xs">
+        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <span id="home-user-email" class="text-slate-200 font-medium"></span>
+        <button onclick="openCreatorDashboard()" class="ml-1 text-fuchsia-300 hover:text-white font-bold underline">Mes Quiz</button>
+      </div>
+    </div>
+
+    <div class="w-full max-w-3xl my-8 text-center">
+      <h1 class="text-4xl sm:text-6xl font-black tracking-tight mb-4">
+        Des quiz en direct,<br>
+        <span class="bg-gradient-to-r from-fuchsia-400 via-purple-300 to-cyan-300 bg-clip-text text-transparent">sans limites.</span>
+      </h1>
+      <p class="text-slate-300 text-base sm:text-lg max-w-xl mx-auto mb-10">
+        QCM, Blind Test, Buzzer, Dessin, Place le pin's, Puzzle et Jokers. Vos quiz dans le Cloud, vos parties en direct sur smartphone.
+      </p>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-left">
+        <!-- Card Joueur -->
+        <div class="glass rounded-3xl p-6 sm:p-8 flex flex-col justify-between hover:border-cyan-400/50 transition">
+          <div>
+            <div class="w-12 h-12 rounded-2xl bg-cyan-500/20 text-cyan-300 flex items-center justify-center text-2xl mb-4">📱</div>
+            <h2 class="text-2xl font-extrabold mb-2">Rejoindre une partie</h2>
+            <p class="text-slate-300 text-sm mb-6">Aucun compte requis. Entrez le code PIN affiché sur l'écran principal ou scannez le QR code.</p>
+          </div>
+          <div class="space-y-3">
+            <input id="home-pin-input" type="text" inputmode="numeric" maxlength="6" placeholder="Code PIN à 6 chiffres"
+              class="w-full px-4 py-3.5 rounded-xl bg-slate-900/80 border border-slate-600 focus:border-cyan-400 focus:outline-none text-center text-xl font-black tracking-widest uppercase" />
+            <button onclick="goToPlayerJoin()" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:brightness-110 font-extrabold text-white btn-3d">
+              Rejoindre en tant que Joueur ▶
+            </button>
+          </div>
+        </div>
+
+        <!-- Card Créateur -->
+        <div class="glass rounded-3xl p-6 sm:p-8 flex flex-col justify-between hover:border-fuchsia-400/50 transition">
+          <div>
+            <div class="w-12 h-12 rounded-2xl bg-fuchsia-500/20 text-fuchsia-300 flex items-center justify-center text-2xl mb-4">🎨</div>
+            <h2 class="text-2xl font-extrabold mb-2">Espace Créateur / Hôte</h2>
+            <p class="text-slate-300 text-sm mb-6">Connectez-vous à votre espace privé Cloud pour créer, modifier et lancer vos propres quiz depuis n'importe quel PC.</p>
+          </div>
+          <button onclick="openCreatorAuthOrDashboard()" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-fuchsia-600 to-purple-600 hover:brightness-110 font-extrabold text-white btn-3d">
+            Accéder à mon Espace Créateur 🔐
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Version & Build Badge -->
+    <footer class="w-full text-center pb-2">
+      <span id="app-version-badge" class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full glass-light text-xs font-semibold text-slate-300"></span>
+    </footer>
+  </section>
+
+  <!-- ==================== VIEW 2: CREATOR LOGIN (FIREBASE AUTH) ==================== -->
+  <section id="view-login" class="hidden min-h-screen flex items-center justify-center p-4">
+    <div class="glass rounded-3xl max-w-md w-full p-8 shadow-2xl animate-pop">
+      <button onclick="showView('view-home')" class="text-xs text-slate-400 hover:text-white mb-6 inline-flex items-center gap-1">← Retour à l'accueil</button>
+      <div class="text-center mb-6">
+        <div class="text-4xl mb-2">🔐</div>
+        <h2 class="text-2xl font-black">Connexion Créateur</h2>
+        <p class="text-slate-400 text-sm mt-1">Accès réservé aux comptes créateurs autorisés.</p>
+      </div>
+
+      <form id="login-form" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-300 uppercase mb-1.5">Adresse e-mail</label>
+          <input id="login-email" type="email" required placeholder="createur@mouahoot.fr"
+            class="w-full px-4 py-3 rounded-xl bg-slate-900/80 border border-slate-600 focus:border-fuchsia-400 focus:outline-none text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-300 uppercase mb-1.5">Mot de passe</label>
+          <input id="login-password" type="password" required placeholder="••••••••"
+            class="w-full px-4 py-3 rounded-xl bg-slate-900/80 border border-slate-600 focus:border-fuchsia-400 focus:outline-none text-sm" />
+        </div>
+        <div id="login-error" class="hidden p-3 rounded-xl bg-red-500/20 border border-red-500/40 text-red-200 text-xs font-semibold"></div>
+        <button id="login-submit-btn" type="submit" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-fuchsia-600 to-purple-600 hover:brightness-110 font-extrabold text-white btn-3d">
+          Se connecter
+        </button>
+      </form>
+      <p class="text-[11px] text-slate-400 text-center mt-5">
+        Vos quiz sont stockés de manière privée sur votre compte Cloud et effacés de cet ordinateur à la déconnexion.
+      </p>
+    </div>
+  </section>
+
+  <!-- ==================== VIEW 3: CREATOR DASHBOARD (MES QUIZ) ==================== -->
+  <section id="view-dashboard" class="hidden min-h-screen p-4 sm:p-8 max-w-7xl mx-auto">
+    <header class="flex flex-wrap items-center justify-between gap-4 mb-8 pb-4 border-b border-white/10">
+      <div class="flex items-center gap-3">
+        <button onclick="showView('view-home')" class="text-2xl hover:scale-110 transition" title="Accueil">🎯</button>
+        <div>
+          <h1 class="text-2xl sm:text-3xl font-black">Bibliothèque « Mes Quiz »</h1>
+          <p class="text-xs text-slate-400">Connecté en tant que <span id="dash-user-email" class="text-fuchsia-300 font-bold"></span> • Synchronisation Cloud temps réel</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="createDemoQuiz()" class="px-4 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-bold text-sm">
+          ✨ + Quiz démo complet
+        </button>
+        <label class="px-4 py-2.5 rounded-xl glass-light hover:bg-white/10 font-bold text-sm cursor-pointer">
+          📥 Importer .json
+          <input type="file" accept=".json" class="hidden" onchange="importQuizJSON(event)" />
+        </label>
+        <button onclick="createNewQuiz()" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-600 to-purple-600 hover:brightness-110 font-extrabold text-sm btn-3d">
+          + Nouveau Quiz
+        </button>
+        <button onclick="logoutCreator()" class="px-4 py-2.5 rounded-xl bg-red-500/20 hover:bg-red-500/30 border border-red-500/40 text-red-200 font-bold text-sm">
+          Déconnexion
+        </button>
+      </div>
+    </header>
+
+    <div id="dashboard-loading" class="text-center py-16 text-slate-400">
+      <div class="text-4xl animate-spin inline-block mb-3">⏳</div>
+      <p>Chargement de vos quiz depuis le Cloud...</p>
+    </div>
+
+    <div id="dashboard-empty" class="hidden text-center py-16 glass rounded-3xl p-8 max-w-lg mx-auto">
+      <div class="text-5xl mb-4">📭</div>
+      <h3 class="text-xl font-extrabold mb-2">Aucun quiz pour le moment</h3>
+      <p class="text-slate-400 text-sm mb-6">Créez votre premier quiz ou générez le quiz démo complet pour tester tous les modes (Dessin, Pin's, Puzzle, Buzzer, Jokers).</p>
+      <div class="flex justify-center gap-3">
+        <button onclick="createDemoQuiz()" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm">✨ + Quiz démo complet</button>
+        <button onclick="createNewQuiz()" class="px-4 py-2.5 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-500 font-extrabold text-sm">+ Nouveau Quiz</button>
+      </div>
+    </div>
+
+    <div id="quiz-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+  </section>
+
+  <!-- ==================== VIEW 4: STUDIO CRÉATEUR VISUEL (3 COLUMNS) ==================== -->
+  <section id="view-studio" class="hidden min-h-screen flex flex-col">
+    <!-- Top Bar -->
+    <header class="glass px-4 py-3 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-30">
+      <div class="flex items-center gap-3 flex-1 min-w-[200px]">
+        <button onclick="exitStudio()" class="px-3 py-2 rounded-xl glass-light hover:bg-white/15 text-sm font-bold">← Mes Quiz</button>
+        <input id="studio-quiz-title" type="text" placeholder="Titre du quiz..."
+          class="bg-slate-900/70 border border-white/15 rounded-xl px-3 py-2 font-extrabold text-base sm:text-lg flex-1 max-w-md focus:border-fuchsia-400 focus:outline-none"
+          oninput="markStudioDirty()" />
+        <span id="studio-save-status" class="text-xs text-emerald-400 font-semibold hidden sm:inline">☁️ Sauvegardé</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="openRulesModal()" class="px-3.5 py-2 rounded-xl glass-light hover:bg-white/15 font-bold text-sm">⚙️ Règles & Jokers</button>
+        <button onclick="saveCurrentQuizToCloud(true)" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-sm btn-3d">💾 Enregistrer</button>
+        <button onclick="launchFromStudio()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-fuchsia-600 to-purple-600 hover:brightness-110 font-extrabold text-sm btn-3d">Lancer ▶</button>
+      </div>
+    </header>
+
+    <!-- 3-Column Layout -->
+    <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 max-w-[1600px] w-full mx-auto">
+      <!-- Left Column: Questions List -->
+      <aside class="lg:col-span-3 glass rounded-2xl p-3 flex flex-col max-h-[calc(100vh-96px)]">
+        <div class="flex items-center justify-between mb-3 px-1">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Questions (<span id="studio-q-count">0</span>)</span>
+          <button onclick="openAddQuestionModal()" class="px-3 py-1.5 rounded-lg bg-fuchsia-600 hover:bg-fuchsia-500 text-xs font-extrabold">+ Ajouter</button>
+        </div>
+        <div id="studio-q-list" class="flex-1 overflow-y-auto space-y-2 pr-1"></div>
+      </aside>
+
+      <!-- Center Column: WYSIWYG Editor -->
+      <main id="studio-center" class="lg:col-span-6 glass rounded-2xl p-5 overflow-y-auto max-h-[calc(100vh-96px)]">
+        <!-- Dynamically rendered by renderStudioEditor() -->
+      </main>
+
+      <!-- Right Column: Per-Question Settings -->
+      <aside id="studio-right" class="lg:col-span-3 glass rounded-2xl p-4 overflow-y-auto max-h-[calc(100vh-96px)] space-y-5">
+        <!-- Dynamically rendered by renderStudioSettings() -->
+      </aside>
+    </div>
+  </section>
+
+  <!-- ==================== MODAL: ADD QUESTION (CATEGORIZED) ==================== -->
+  <div id="add-q-modal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="glass rounded-3xl max-w-3xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl animate-pop">
+      <div class="flex items-center justify-between mb-5">
+        <h3 class="text-xl font-black">Ajouter un écran / une question</h3>
+        <button onclick="closeAddQuestionModal()" class="w-8 h-8 rounded-full glass-light hover:bg-white/20 font-bold">✕</button>
+      </div>
+
+      <div class="space-y-5">
+        <div>
+          <h4 class="text-xs font-extrabold uppercase tracking-wider text-fuchsia-300 mb-2">🏆 Quiz & Compétition</h4>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            <button onclick="addQuestionOfType('qcm')" class="p-3 rounded-xl glass-light hover:bg-fuchsia-500/20 text-left transition"><div class="text-xl mb-1">🟦</div><div class="font-bold text-sm">QCM</div><div class="text-[11px] text-slate-400">2 à 4 choix</div></button>
+            <button onclick="addQuestionOfType('tf')" class="p-3 rounded-xl glass-light hover:bg-fuchsia-500/20 text-left transition"><div class="text-xl mb-1">✅</div><div class="font-bold text-sm">Vrai / Faux</div><div class="text-[11px] text-slate-400">2 choix rapides</div></button>
+            <button onclick="addQuestionOfType('short')" class="p-3 rounded-xl glass-light hover:bg-fuchsia-500/20 text-left transition"><div class="text-xl mb-1">⌨️</div><div class="font-bold text-sm">Réponse courte</div><div class="text-[11px] text-slate-400">Texte libre tolérant</div></button>
+            <button onclick="addQuestionOfType('slider')" class="p-3 rounded-xl glass-light hover:bg-fuchsia-500/20 text-left transition"><div class="text-xl mb-1">🎚️</div><div class="font-bold text-sm">Curseur</div><div class="text-[11px] text-slate-400">Estimer un nombre</div></button>
+            <button onclick="addQuestionOfType('puzzle')" class="p-3 rounded-xl bg-fuchsia-500/15 border border-fuchsia-400/40 hover:bg-fuchsia-500/30 text-left transition"><div class="text-xl mb-1">🧩</div><div class="font-bold text-sm">Puzzle <span class="text-[10px] bg-fuchsia-500 px-1.5 rounded text-white">NEW</span></div><div class="text-[11px] text-slate-300">Ordonner 4 éléments</div></button>
+            <button onclick="addQuestionOfType('pin')" class="p-3 rounded-xl bg-fuchsia-500/15 border border-fuchsia-400/40 hover:bg-fuchsia-500/30 text-left transition"><div class="text-xl mb-1">📍</div><div class="font-bold text-sm">Place le pin's <span class="text-[10px] bg-fuchsia-500 px-1.5 rounded text-white">NEW</span></div><div class="text-[11px] text-slate-300">Pointer sur une image</div></button>
+            <button onclick="addQuestionOfType('buzzer')" class="p-3 rounded-xl bg-red-500/15 border border-red-400/40 hover:bg-red-500/30 text-left transition"><div class="text-xl mb-1">🚨</div><div class="font-bold text-sm">Mode Buzzer <span class="text-[10px] bg-red-500 px-1.5 rounded text-white">NEW</span></div><div class="text-[11px] text-slate-300">Rapidité / Blind Test</div></button>
+          </div>
+        </div>
+
+        <div>
+          <h4 class="text-xs font-extrabold uppercase tracking-wider text-cyan-300 mb-2">🎨 Créatif & Sondages</h4>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            <button onclick="addQuestionOfType('drawing')" class="p-3 rounded-xl bg-cyan-500/15 border border-cyan-400/40 hover:bg-cyan-500/30 text-left transition"><div class="text-xl mb-1">✏️</div><div class="font-bold text-sm">Dessin <span class="text-[10px] bg-cyan-500 px-1.5 rounded text-slate-950">NEW</span></div><div class="text-[11px] text-slate-300">Ardoise tactile mobile</div></button>
+            <button onclick="addQuestionOfType('poll')" class="p-3 rounded-xl glass-light hover:bg-cyan-500/20 text-left transition"><div class="text-xl mb-1">📊</div><div class="font-bold text-sm">Sondage</div><div class="text-[11px] text-slate-400">Vote sans points</div></button>
+            <button onclick="addQuestionOfType('scale')" class="p-3 rounded-xl glass-light hover:bg-cyan-500/20 text-left transition"><div class="text-xl mb-1">⭐</div><div class="font-bold text-sm">Échelle 1–5</div><div class="text-[11px] text-slate-400">Note & moyenne</div></button>
+            <button onclick="addQuestionOfType('nps')" class="p-3 rounded-xl glass-light hover:bg-cyan-500/20 text-left transition"><div class="text-xl mb-1">📈</div><div class="font-bold text-sm">Échelle NPS®</div><div class="text-[11px] text-slate-400">Score 0 à 10</div></button>
+            <button onclick="addQuestionOfType('wordcloud')" class="p-3 rounded-xl glass-light hover:bg-cyan-500/20 text-left transition"><div class="text-xl mb-1">☁️</div><div class="font-bold text-sm">Nuage de mots</div><div class="text-[11px] text-slate-400">Mots en direct</div></button>
+            <button onclick="addQuestionOfType('open')" class="p-3 rounded-xl glass-light hover:bg-cyan-500/20 text-left transition"><div class="text-xl mb-1">🗒️</div><div class="font-bold text-sm">Question ouverte</div><div class="text-[11px] text-slate-400">Mur de post-its</div></button>
+          </div>
+        </div>
+
+        <div>
+          <h4 class="text-xs font-extrabold uppercase tracking-wider text-amber-300 mb-2">📽️ Présentation</h4>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            <button onclick="addQuestionOfType('slide')" class="p-3 rounded-xl glass-light hover:bg-amber-500/20 text-left transition"><div class="text-xl mb-1">🖼️</div><div class="font-bold text-sm">Diapositive</div><div class="text-[11px] text-slate-400">Écran d'info / transition</div></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: RULES, SCORING & JOKERS ==================== -->
+  <div id="rules-modal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="glass rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl animate-pop">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-xl font-black">⚙️ Règles, Score & Jokers</h3>
+        <button onclick="closeRulesModal()" class="w-8 h-8 rounded-full glass-light hover:bg-white/20 font-bold">✕</button>
+      </div>
+
+      <div class="space-y-6 text-sm">
+        <!-- Scoring Mode -->
+        <div class="glass-light rounded-2xl p-4 space-y-3">
+          <h4 class="font-extrabold text-fuchsia-300 uppercase text-xs tracking-wider">⚡ Calcul des points & rapidité</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs text-slate-300 mb-1">Mode de rapidité</label>
+              <select id="rule-speed-mode" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-white/15" onchange="toggleCustomSpeedUI()">
+                <option value="standard">Standard (Kahoot : 50% à 100%)</option>
+                <option value="fixed">Points fixes (sans rapidité)</option>
+                <option value="ultrafast">Ultra-rapide (compétitif)</option>
+                <option value="custom">Personnalisé</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs text-slate-300 mb-1">Points de base</label>
+              <input id="rule-base-points" type="number" min="100" max="5000" step="100" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-white/15" />
+            </div>
+          </div>
+
+          <div id="rule-custom-speed-box" class="hidden grid grid-cols-2 gap-3 pt-2 border-t border-white/10">
+            <div>
+              <label class="block text-xs text-slate-300 mb-1">Minimum garanti (%)</label>
+              <input id="rule-min-pct" type="number" min="0" max="100" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-white/15" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-300 mb-1">Courbe de décroissance</label>
+              <select id="rule-curve" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-white/15">
+                <option value="linear">Linéaire</option>
+                <option value="exp">Exponentielle (avantage aux plus rapides)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-3 pt-2">
+            <div>
+              <label class="block text-xs text-slate-300 mb-1">Bonus 1er</label>
+              <input id="rule-first-bonus" type="number" min="0" max="1000" step="50" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-white/15" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-300 mb-1">Bonus Série 🔥</label>
+              <input id="rule-streak-bonus" type="number" min="0" max="500" step="50" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-white/15" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-300 mb-1">Pénalité erreur</label>
+              <input id="rule-penalty" type="number" min="0" max="1000" step="50" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-white/15" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Game Options -->
+        <div class="glass-light rounded-2xl p-4 space-y-2.5">
+          <h4 class="font-extrabold text-cyan-300 uppercase text-xs tracking-wider">🎮 Options de partie</h4>
+          <label class="flex items-center justify-between cursor-pointer">
+            <span>Mélanger l'ordre des questions</span>
+            <input id="rule-shuffle-q" type="checkbox" class="w-5 h-5 accent-fuchsia-500" />
+          </label>
+          <label class="flex items-center justify-between cursor-pointer">
+            <span>Mélanger l'ordre des réponses (QCM)</span>
+            <input id="rule-shuffle-a" type="checkbox" class="w-5 h-5 accent-fuchsia-500" />
+          </label>
+          <label class="flex items-center justify-between cursor-pointer">
+            <span>Afficher l'intitulé de la question sur les smartphones</span>
+            <input id="rule-show-mobile" type="checkbox" class="w-5 h-5 accent-fuchsia-500" />
+          </label>
+        </div>
+
+        <!-- Jokers / Power-ups -->
+        <div class="glass-light rounded-2xl p-4 space-y-3 border border-amber-400/30">
+          <div class="flex items-center justify-between">
+            <h4 class="font-extrabold text-amber-300 uppercase text-xs tracking-wider">🃏 Jokers / Power-ups (par joueur)</h4>
+            <label class="inline-flex items-center gap-2 cursor-pointer font-bold text-xs">
+              <input id="rule-jokers-enabled" type="checkbox" class="w-5 h-5 accent-amber-500" onchange="toggleJokersUI()" />
+              Activer les Jokers
+            </label>
+          </div>
+          <div id="rule-jokers-list" class="space-y-2.5 pt-2 border-t border-white/10">
+            <div class="flex items-center justify-between gap-3">
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input id="rule-joker-5050-on" type="checkbox" class="w-4 h-4 accent-amber-500" />
+                <span><strong>50/50</strong> <span class="text-xs text-slate-400">(cache 2 mauvaises réponses sur QCM 4 choix)</span></span>
+              </label>
+              <input id="rule-joker-5050-max" type="number" min="0" max="5" class="w-16 px-2 py-1 rounded-lg bg-slate-900 border border-white/15 text-center font-bold" />
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input id="rule-joker-x2-on" type="checkbox" class="w-4 h-4 accent-amber-500" />
+                <span><strong>Points x2</strong> <span class="text-xs text-slate-400">(double les points de la question)</span></span>
+              </label>
+              <input id="rule-joker-x2-max" type="number" min="0" max="5" class="w-16 px-2 py-1 rounded-lg bg-slate-900 border border-white/15 text-center font-bold" />
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input id="rule-joker-shield-on" type="checkbox" class="w-4 h-4 accent-amber-500" />
+                <span><strong>Bouclier 🛡️</strong> <span class="text-xs text-slate-400">(protège la série 🔥 et annule la pénalité)</span></span>
+              </label>
+              <input id="rule-joker-shield-max" type="number" min="0" max="5" class="w-16 px-2 py-1 rounded-lg bg-slate-900 border border-white/15 text-center font-bold" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-3 mt-6">
+        <button onclick="closeRulesModal()" class="px-4 py-2 rounded-xl glass-light font-bold text-sm">Annuler</button>
+        <button onclick="saveRulesModal()" class="px-5 py-2 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-500 font-extrabold text-sm btn-3d">Appliquer les règles</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== VIEW 5: HOST LIVE GAME ==================== -->
+  <section id="view-host" class="hidden min-h-screen flex flex-col">
+    <!-- Host Top Bar -->
+    <header class="glass px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <span class="font-black text-xl bg-gradient-to-r from-fuchsia-400 to-cyan-300 bg-clip-text text-transparent">MouaHoot!</span>
+        <span class="px-3 py-1 rounded-full bg-white/10 text-xs font-extrabold">PIN : <span id="host-top-pin" class="text-cyan-300 tracking-widest">------</span></span>
+        <span id="host-q-progress" class="text-xs text-slate-300 font-semibold hidden">Question 1/1</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="host-mute-btn" onclick="toggleHostMute()" class="px-3 py-1.5 rounded-xl glass-light hover:bg-white/15 text-sm font-bold" title="Couper/Activer le son">🔊 Son</button>
+        <button onclick="openRulesModal()" id="host-lobby-rules-btn" class="px-3 py-1.5 rounded-xl glass-light hover:bg-white/15 text-sm font-bold">⚙️ Règles & Jokers</button>
+        <button onclick="confirmQuitHost()" class="px-3 py-1.5 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-red-200 text-sm font-bold">Quitter</button>
+      </div>
+    </header>
+
+    <!-- Host Dynamic Stage -->
+    <main id="host-stage" class="flex-1 flex flex-col items-center justify-center p-4 sm:p-6 max-w-6xl w-full mx-auto">
+      <!-- Lobby / Question / Results / Leaderboard / Podium rendered here -->
+    </main>
+  </section>
+
+  <!-- ==================== VIEW 6: PLAYER LIVE GAME (MOBILE) ==================== -->
+  <section id="view-player" class="hidden min-h-screen flex flex-col justify-between p-4 pb-8 max-w-lg mx-auto overflow-y-auto">
+    <!-- Player Top Bar -->
+    <header id="player-header" class="hidden items-center justify-between glass px-4 py-2.5 rounded-2xl mb-3 shrink-0">
+      <div class="flex items-center gap-2">
+        <span id="player-hdr-avatar" class="text-2xl">🦊</span>
+        <span id="player-hdr-name" class="font-extrabold text-sm truncate max-w-[140px]">Joueur</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="player-hdr-streak" class="hidden px-2 py-0.5 rounded-full bg-orange-500/20 text-orange-300 text-xs font-extrabold">🔥 0</span>
+        <span id="player-hdr-score" class="px-3 py-1 rounded-full bg-fuchsia-600 font-black text-xs">0 pts</span>
+      </div>
+    </header>
+
+    <!-- Player Dynamic Stage -->
+    <main id="player-stage" class="flex-1 flex flex-col justify-start sm:justify-center pb-6">
+      <!-- Join Form / Waiting / Question UI / Feedback / End rendered here -->
+    </main>
+  </section>
+
+  <!-- ==================== DRAWING ENLARGE LIGHTBOX (HOST) ==================== -->
+  <div id="drawing-lightbox" class="fixed inset-0 z-[85] bg-black/85 backdrop-blur-sm hidden items-center justify-center p-4" onclick="closeDrawingLightbox()">
+    <div class="glass rounded-3xl p-4 max-w-2xl w-full text-center" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between mb-3">
+        <span id="lightbox-author" class="font-extrabold text-lg"></span>
+        <button onclick="closeDrawingLightbox()" class="w-8 h-8 rounded-full glass-light font-bold">✕</button>
+      </div>
+      <img id="lightbox-img" src="" alt="Dessin" class="w-full rounded-2xl bg-white max-h-[70vh] object-contain" />
+    </div>
+  </div>
+
+  <!-- ==================== APPLICATION SCRIPT (FIREBASE + PEERJS) ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // ==================== VERSION & BUILD CONSTANTS ====================
+    const APP_VERSION = "v4.1";
+    const APP_BUILD_DATE = "07/12/2026 à 20:22";
+    document.getElementById("app-version-badge").textContent = `MouaHoot! ${APP_VERSION} • Code du ${APP_BUILD_DATE}`;
+
+    // Carte de France vectorielle intégrée (SVG Data URI - 100% autonome, sans nom de ville)
+    const FRANCE_MAP_SVG = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
+        <rect width="500" height="500" fill="#bae6fd"/>
+        <!-- Pays limitrophes discrets -->
+        <path d="M 275,0 L 500,0 L 500,340 L 405,335 L 395,280 L 420,235 L 405,150 L 330,115 L 285,60 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/>
+        <path d="M 0,385 L 145,380 L 290,445 L 280,500 L 0,500 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/>
+        <!-- France métropolitaine -->
+        <path d="M 255,58 L 285,60 L 330,115 L 405,150 L 415,190 L 395,220 L 415,245 L 395,285 L 415,330 L 395,365 L 355,390 L 315,385 L 285,435 L 245,425 L 155,405 L 135,380 L 148,325 L 130,275 L 110,230 L 62,195 L 72,162 L 132,162 L 145,130 L 178,132 L 208,118 L 228,82 Z" fill="#fef3c7" stroke="#1e293b" stroke-width="3.5" stroke-linejoin="round"/>
+        <!-- Corse -->
+        <path d="M 435,390 L 448,408 L 445,455 L 432,468 L 420,445 L 424,410 Z" fill="#fef3c7" stroke="#1e293b" stroke-width="3" stroke-linejoin="round"/>
+        <!-- Fleuves discrets (Seine, Loire, Garonne, Rhône) -->
+        <path d="M 195,125 Q 235,148 255,165 T 315,205" fill="none" stroke="#60a5fa" stroke-width="2.2" stroke-linecap="round" opacity="0.75"/>
+        <path d="M 122,228 Q 205,225 265,248 T 308,305" fill="none" stroke="#60a5fa" stroke-width="2.2" stroke-linecap="round" opacity="0.75"/>
+        <path d="M 152,328 Q 195,358 235,395" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" opacity="0.75"/>
+        <path d="M 380,255 Q 352,300 350,382" fill="none" stroke="#60a5fa" stroke-width="2.2" stroke-linecap="round" opacity="0.75"/>
+        <!-- Libellés mers & boussole -->
+        <text x="115" y="95" font-family="sans-serif" font-size="15" font-weight="700" fill="#0369a1" opacity="0.85">Manche</text>
+        <text x="20" y="305" font-family="sans-serif" font-size="14" font-weight="700" fill="#0369a1" opacity="0.85">Océan</text>
+        <text x="14" y="324" font-family="sans-serif" font-size="14" font-weight="700" fill="#0369a1" opacity="0.85">Atlantique</text>
+        <text x="315" y="458" font-family="sans-serif" font-size="14" font-weight="700" fill="#0369a1" opacity="0.85">Mer Méditerranée</text>
+        <g transform="translate(455,48)" opacity="0.7">
+          <circle r="22" fill="#ffffff" fill-opacity="0.65" stroke="#1e293b" stroke-width="1.5"/>
+          <polygon points="0,-16 4,-2 0,-5 -4,-2" fill="#dc2626"/>
+          <polygon points="0,16 4,2 0,5 -4,2" fill="#334155"/>
+          <text x="0" y="-25" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="800" fill="#1e293b">N</text>
+        </g>
+      </svg>
+    `);
+
+    // ==================== FIREBASE CONFIGURATION ====================
+    const firebaseConfig = {
+      apiKey: "AIzaSyDRfbOM-0ZWeOIS7R5kd_tj0tKW15YRERQ",
+      authDomain: "simili-kahoot.firebaseapp.com",
+      projectId: "simili-kahoot",
+      storageBucket: "simili-kahoot.firebasestorage.app",
+      messagingSenderId: "297067279449",
+      appId: "1:297067279449:web:02ca3e33850a5d8b712d48",
+      measurementId: "G-Q9VJ7MTENQ"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    // ==================== GLOBAL STATE ====================
+    let currentUser = null;
+    let unsubscribeQuizzes = null;
+    let userQuizzes = []; // Strictly in-memory, never localStorage
+    let editingQuiz = null;
+    let selectedQIndex = 0;
+
+    // Live Host State
+    let hostPeer = null;
+    let hostPin = null;
+    let hostQuiz = null;
+    let hostPhase = 'lobby'; // lobby | question | results | leaderboard | podium
+    let hostQIdx = 0;
+    let hostTimer = null;
+    let hostTimeLeft = 0;
+    let hostQStartTime = 0;
+    let hostPlayers = {}; // peerId -> { id, name, avatar, score, streak, conn, jokers, activeJokers, lastDelta, lastCorrect }
+    let hostAnswers = {}; // peerId -> answer payload
+    let hostHiddenItems = new Set(); // moderated wordcloud/open/drawings
+    let hostAwardedDrawings = new Set(); // peerIds manually awarded on drawing
+    let hostBuzzerWinner = null; // peerId of current buzzer winner
+    let hostMuted = false;
+
+    // Live Player State
+    let playerPeer = null;
+    let playerConn = null;
+    let playerPin = '';
+    let playerProfile = { id: '', name: '', avatar: '🦊' };
+    let playerCurrentQ = null;
+    let playerHasAnswered = false;
+    let playerJokers = { fifty: 0, x2: 0, shield: 0 };
+    let playerActiveJokers = { x2: false, shield: false, hiddenChoices: [] };
+    let playerPinPos = null; // {x, y}
+    let playerPuzzleOrder = []; // array of { origIdx, text }
+
+    // ==================== WEB AUDIO API (MUSIC & SFX) ====================
+    let audioCtx = null;
+    let bgMusicInterval = null;
+
+    function ensureAudioCtx() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playTone(freq, dur = 0.15, type = 'sine', vol = 0.12) {
+      if (hostMuted) return;
+      try {
+        ensureAudioCtx();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + dur);
+      } catch (e) {}
+    }
+
+    function playSFX(kind) {
+      if (hostMuted) return;
+      if (kind === 'buzz') { playTone(220, 0.35, 'sawtooth', 0.2); playTone(165, 0.35, 'square', 0.15); }
+      else if (kind === 'correct') { playTone(523, 0.12, 'triangle', 0.18); setTimeout(() => playTone(659, 0.12, 'triangle', 0.18), 100); setTimeout(() => playTone(784, 0.25, 'triangle', 0.18), 200); }
+      else if (kind === 'wrong') { playTone(260, 0.18, 'sawtooth', 0.15); setTimeout(() => playTone(195, 0.28, 'sawtooth', 0.15), 160); }
+      else if (kind === 'podium') { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playTone(f, 0.25, 'triangle', 0.18), i * 130)); }
+      else if (kind === 'tick') { playTone(880, 0.05, 'sine', 0.06); }
+    }
+
+    function startBgMusic(mode = 'lobby') {
+      stopBgMusic();
+      if (hostMuted) return;
+      const notes = mode === 'lobby' ? [261, 329, 392, 523, 392, 329] : [330, 392, 440, 392, 330, 293];
+      let step = 0;
+      bgMusicInterval = setInterval(() => {
+        if (!hostMuted) playTone(notes[step % notes.length], 0.18, 'triangle', 0.05);
+        step++;
+      }, mode === 'lobby' ? 420 : 280);
+    }
+
+    function stopBgMusic() {
+      if (bgMusicInterval) { clearInterval(bgMusicInterval); bgMusicInterval = null; }
+    }
+
+    window.toggleHostMute = () => {
+      hostMuted = !hostMuted;
+      document.getElementById('host-mute-btn').textContent = hostMuted ? '🔇 Muet' : '🔊 Son';
+      if (hostMuted) stopBgMusic();
+      else if (hostPhase === 'lobby') startBgMusic('lobby');
+      else if (hostPhase === 'question') startBgMusic('question');
+    };
+
+    // ==================== UI HELPERS (TOAST, MODAL, VIEWS) ====================
+    function showToast(msg, type = 'info') {
+      const colors = {
+        info: 'bg-slate-800 border-slate-600 text-white',
+        success: 'bg-emerald-700 border-emerald-400 text-white',
+        error: 'bg-red-700 border-red-400 text-white',
+        warn: 'bg-amber-600 border-amber-300 text-white'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-sm font-bold animate-pop ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      const container = document.getElementById('toast-container');
+      container.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.3s'; setTimeout(() => el.remove(), 300); }, 3200);
+    }
+
+    function showConfirmModal(title, message, onConfirm) {
+      const overlay = document.getElementById('custom-modal-overlay');
+      document.getElementById('custom-modal-title').textContent = title;
+      document.getElementById('custom-modal-message').textContent = message;
+      overlay.classList.remove('hidden');
+      overlay.classList.add('flex');
+      const cleanup = () => { overlay.classList.add('hidden'); overlay.classList.remove('flex'); };
+      document.getElementById('custom-modal-cancel').onclick = cleanup;
+      document.getElementById('custom-modal-confirm').onclick = () => { cleanup(); onConfirm(); };
+    }
+
+    window.showView = (viewId) => {
+      ['view-home', 'view-login', 'view-dashboard', 'view-studio', 'view-host', 'view-player'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+      document.getElementById(viewId).classList.remove('hidden');
+    };
+
+    function escapeHTML(str = '') {
+      return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[m]));
+    }
+
+    function normalizeText(str = '') {
+      return String(str).trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    }
+
+    // ==================== DEFAULT RULES & DEMO QUIZ ====================
+    function defaultRules() {
+      return {
+        speedMode: 'standard', // standard | fixed | ultrafast | custom
+        basePoints: 1000,
+        minPct: 50,
+        curve: 'linear',
+        firstBonus: 100,
+        streakBonus: 100,
+        penalty: 0,
+        shuffleQuestions: false,
+        shuffleAnswers: false,
+        showOnMobile: true,
+        jokers: {
+          enabled: true,
+          fifty: { enabled: true, max: 1 },
+          x2: { enabled: true, max: 1 },
+          shield: { enabled: true, max: 1 }
+        }
+      };
+    }
+
+    function buildDemoQuiz() {
+      return {
+        id: 'quiz_' + Date.now(),
+        title: 'Quiz Démo Complet (v4.0)',
+        updatedAt: Date.now(),
+        rules: defaultRules(),
+        questions: [
+          {
+            id: 'q4', type: 'pin', title: 'Placez votre pin\'s sur Paris !',
+            mediaType: 'image', mediaUrl: FRANCE_MAP_SVG,
+            targetX: 51, targetY: 33, radius: 10, timer: 25, pointsMult: 1
+          },
+          {
+            id: 'q5', type: 'buzzer', title: 'BUZZER : Quel film célèbre commence par « Il y a bien longtemps, dans une galaxie lointaine... » ?',
+            timer: 20, pointsMult: 1, mediaType: 'none', mediaUrl: ''
+          },
+          {
+            id: 'q6', type: 'drawing', title: 'Dessinez un chat en 30 secondes ! 🐱',
+            timer: 30, pointsMult: 1, manualValidation: true, mediaType: 'none', mediaUrl: ''
+          },
+          {
+            id: 'q7', type: 'tf', title: 'La Grande Muraille de Chine est visible à l\'œil nu depuis la Lune.',
+            correctIndices: [1], timer: 15, pointsMult: 1, mediaType: 'none', mediaUrl: ''
+          },
+          {
+            id: 'q8', type: 'wordcloud', title: 'En un mot, comment trouvez-vous MouaHoot! ?',
+            timer: 20, pointsMult: 0, mediaType: 'none', mediaUrl: ''
+          }
+        ]
+      };
+    }
+
+    // ==================== FIREBASE AUTH & FIRESTORE SYNC ====================
+    onAuthStateChanged(auth, (user) => {
+      currentUser = user;
+      const pill = document.getElementById('home-user-pill');
+      if (user) {
+        document.getElementById('home-user-email').textContent = user.email;
+        document.getElementById('dash-user-email').textContent = user.email;
+        pill.classList.remove('hidden');
+        pill.classList.add('flex');
+        subscribeToUserQuizzes(user.uid);
+      } else {
+        pill.classList.add('hidden');
+        pill.classList.remove('flex');
+        if (unsubscribeQuizzes) { unsubscribeQuizzes(); unsubscribeQuizzes = null; }
+        userQuizzes = [];
+        editingQuiz = null;
+      }
+    });
+
+    function subscribeToUserQuizzes(uid) {
+      if (unsubscribeQuizzes) unsubscribeQuizzes();
+      const qCol = collection(db, 'users', uid, 'quizzes');
+      document.getElementById('dashboard-loading').classList.remove('hidden');
+      unsubscribeQuizzes = onSnapshot(qCol, (snap) => {
+        userQuizzes = [];
+        snap.forEach(d => userQuizzes.push({ id: d.id, ...d.data() }));
+        userQuizzes.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+        document.getElementById('dashboard-loading').classList.add('hidden');
+        renderDashboard();
+      }, (err) => {
+        console.error('Firestore error:', err);
+        document.getElementById('dashboard-loading').classList.add('hidden');
+        showToast('Erreur Cloud : vérifiez vos règles Firestore.', 'error');
+      });
+    }
+
+    window.openCreatorAuthOrDashboard = () => {
+      if (currentUser) openCreatorDashboard();
+      else showView('view-login');
+    };
+
+    window.openCreatorDashboard = () => {
+      if (!currentUser) { showView('view-login'); return; }
+      showView('view-dashboard');
+      renderDashboard();
+    };
+
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('login-email').value.trim();
+      const pass = document.getElementById('login-password').value;
+      const errBox = document.getElementById('login-error');
+      const btn = document.getElementById('login-submit-btn');
+      errBox.classList.add('hidden');
+      btn.disabled = true;
+      btn.textContent = 'Connexion en cours...';
+      try {
+        await signInWithEmailAndPassword(auth, email, pass);
+        showToast('Connexion réussie !', 'success');
+        document.getElementById('login-password').value = '';
+        openCreatorDashboard();
+      } catch (err) {
+        let msg = 'Identifiants incorrects ou compte non autorisé.';
+        if (err.code === 'auth/invalid-email') msg = 'Adresse e-mail invalide.';
+        else if (err.code === 'auth/too-many-requests') msg = 'Trop de tentatives. Réessayez dans quelques minutes.';
+        else if (err.code === 'auth/network-request-failed') msg = 'Erreur réseau. Vérifiez votre connexion Internet.';
+        errBox.textContent = msg;
+        errBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Se connecter';
+      }
+    });
+
+    window.logoutCreator = async () => {
+      try {
+        if (unsubscribeQuizzes) { unsubscribeQuizzes(); unsubscribeQuizzes = null; }
+        await signOut(auth);
+        userQuizzes = [];
+        editingQuiz = null;
+        showToast('Déconnecté. Aucune donnée conservée sur cet ordinateur.', 'info');
+        showView('view-home');
+      } catch (e) {
+        showToast('Erreur lors de la déconnexion.', 'error');
+      }
+    };
+
+    // ==================== DASHBOARD RENDERING & ACTIONS ====================
+    function renderDashboard() {
+      const grid = document.getElementById('quiz-grid');
+      const empty = document.getElementById('dashboard-empty');
+      grid.innerHTML = '';
+      if (!userQuizzes.length) {
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+      userQuizzes.forEach(q => {
+        const count = (q.questions || []).length;
+        const dateStr = q.updatedAt ? new Date(q.updatedAt).toLocaleDateString('fr-FR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }) : '';
+        const card = document.createElement('div');
+        card.className = 'glass rounded-2xl p-5 flex flex-col justify-between gap-4 hover:border-fuchsia-400/50 transition';
+        card.innerHTML = `
+          <div>
+            <div class="flex items-start justify-between gap-2 mb-2">
+              <h3 class="font-extrabold text-lg leading-tight">${escapeHTML(q.title || 'Sans titre')}</h3>
+              <span class="px-2.5 py-0.5 rounded-full bg-fuchsia-500/20 text-fuchsia-300 text-xs font-bold whitespace-nowrap">${count} écrans</span>
+            </div>
+            <p class="text-xs text-slate-400">Modifié le ${dateStr}</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 pt-3 border-t border-white/10">
+            <button onclick="launchQuizById('${q.id}')" class="flex-1 py-2 rounded-xl bg-gradient-to-r from-fuchsia-600 to-purple-600 hover:brightness-110 font-extrabold text-xs btn-3d">Lancer ▶</button>
+            <button onclick="editQuizById('${q.id}')" class="px-3 py-2 rounded-xl glass-light hover:bg-white/15 font-bold text-xs">✏️ Éditer</button>
+            <button onclick="duplicateQuizById('${q.id}')" class="px-2.5 py-2 rounded-xl glass-light hover:bg-white/15 text-xs" title="Dupliquer">📋</button>
+            <button onclick="exportQuizById('${q.id}')" class="px-2.5 py-2 rounded-xl glass-light hover:bg-white/15 text-xs" title="Exporter .json">📤</button>
+            <button onclick="deleteQuizById('${q.id}')" class="px-2.5 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/35 text-red-300 text-xs" title="Supprimer">🗑️</button>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    async function saveQuizDoc(quizObj) {
+      if (!currentUser) return;
+      quizObj.updatedAt = Date.now();
+      const ref = doc(db, 'users', currentUser.uid, 'quizzes', quizObj.id);
+      await setDoc(ref, quizObj);
+    }
+
+    window.createNewQuiz = async () => {
+      const q = {
+        id: 'quiz_' + Date.now(),
+        title: 'Nouveau Quiz',
+        updatedAt: Date.now(),
+        rules: defaultRules(),
+        questions: [
+          { id: 'q_' + Date.now(), type: 'qcm', title: 'Votre première question ?', choices: ['Réponse A', 'Réponse B', 'Réponse C', 'Réponse D'], correctIndices: [0], timer: 20, pointsMult: 1, mediaType: 'none', mediaUrl: '' }
+        ]
+      };
+      await saveQuizDoc(q);
+      openStudioWithQuiz(q);
+    };
+
+    window.createDemoQuiz = async () => {
+      const demo = buildDemoQuiz();
+      try {
+        await saveQuizDoc(demo);
+        showToast('Quiz démo complet ajouté à votre bibliothèque Cloud !', 'success');
+      } catch (e) {
+        showToast('Erreur de sauvegarde Cloud.', 'error');
+      }
+    };
+
+    window.editQuizById = (id) => {
+      const q = userQuizzes.find(x => x.id === id);
+      if (q) openStudioWithQuiz(JSON.parse(JSON.stringify(q)));
+    };
+
+    window.duplicateQuizById = async (id) => {
+      const orig = userQuizzes.find(x => x.id === id);
+      if (!orig) return;
+      const copy = JSON.parse(JSON.stringify(orig));
+      copy.id = 'quiz_' + Date.now();
+      copy.title = (copy.title || 'Quiz') + ' (Copie)';
+      await saveQuizDoc(copy);
+      showToast('Quiz dupliqué dans le Cloud !', 'success');
+    };
+
+    window.deleteQuizById = (id) => {
+      const q = userQuizzes.find(x => x.id === id);
+      showConfirmModal('Supprimer ce quiz ?', `Le quiz « ${q?.title || ''} » sera définitivement supprimé de votre espace Cloud.`, async () => {
+        if (!currentUser) return;
+        await deleteDoc(doc(db, 'users', currentUser.uid, 'quizzes', id));
+        showToast('Quiz supprimé.', 'info');
+      });
+    };
+
+    window.exportQuizById = (id) => {
+      const q = userQuizzes.find(x => x.id === id);
+      if (!q) return;
+      const blob = new Blob([JSON.stringify(q, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = (q.title || 'mouahoot-quiz').replace(/[^a-z0-9]/gi, '_').toLowerCase() + '.json';
+      a.click();
+    };
+
+    window.importQuizJSON = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (ev) => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          if (!Array.isArray(data.questions)) throw new Error('Format invalide');
+          data.id = 'quiz_' + Date.now();
+          data.rules = { ...defaultRules(), ...(data.rules || {}) };
+          await saveQuizDoc(data);
+          showToast('Quiz importé dans votre Cloud !', 'success');
+        } catch (err) {
+          showToast('Fichier JSON invalide.', 'error');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    };
+
+    // ==================== STUDIO CRÉATEUR VISUEL ====================
+    const TYPE_LABELS = {
+      qcm: '🟦 QCM', tf: '✅ Vrai / Faux', poll: '📊 Sondage', short: '⌨️ Réponse courte',
+      slider: '🎚️ Curseur', scale: '⭐ Échelle 1–5', nps: '📈 NPS 0–10',
+      wordcloud: '☁️ Nuage de mots', open: '🗒️ Question ouverte', slide: '🖼️ Diapositive',
+      drawing: '✏️ Dessin', pin: '📍 Place le pin\'s', puzzle: '🧩 Puzzle', buzzer: '🚨 Buzzer'
+    };
+
+    function openStudioWithQuiz(quiz) {
+      editingQuiz = quiz;
+      if (!editingQuiz.rules) editingQuiz.rules = defaultRules();
+      if (!editingQuiz.rules.jokers) editingQuiz.rules.jokers = defaultRules().jokers;
+      selectedQIndex = 0;
+      document.getElementById('studio-quiz-title').value = editingQuiz.title || '';
+      showView('view-studio');
+      renderStudioAll();
+    }
+
+    window.markStudioDirty = () => {
+      if (!editingQuiz) return;
+      editingQuiz.title = document.getElementById('studio-quiz-title').value;
+      const st = document.getElementById('studio-save-status');
+      st.textContent = '● Modifications non sauvegardées';
+      st.className = 'text-xs text-amber-300 font-semibold hidden sm:inline';
+    };
+
+    window.saveCurrentQuizToCloud = async (notify = false) => {
+      if (!editingQuiz || !currentUser) return;
+      editingQuiz.title = document.getElementById('studio-quiz-title').value.trim() || 'Quiz sans titre';
+      try {
+        await saveQuizDoc(editingQuiz);
+        const st = document.getElementById('studio-save-status');
+        st.textContent = '☁️ Sauvegardé';
+        st.className = 'text-xs text-emerald-400 font-semibold hidden sm:inline';
+        if (notify) showToast('Quiz sauvegardé dans le Cloud !', 'success');
+      } catch (e) {
+        showToast('Erreur : le quiz dépasse peut-être 1 Mo (réduisez les images locales).', 'error');
+      }
+    };
+
+    window.exitStudio = async () => {
+      await saveCurrentQuizToCloud(false);
+      openCreatorDashboard();
+    };
+
+    window.launchFromStudio = async () => {
+      await saveCurrentQuizToCloud(false);
+      startHostSession(JSON.parse(JSON.stringify(editingQuiz)));
+    };
+
+    window.launchQuizById = (id) => {
+      const q = userQuizzes.find(x => x.id === id);
+      if (q) startHostSession(JSON.parse(JSON.stringify(q)));
+    };
+
+    function renderStudioAll() {
+      renderStudioList();
+      renderStudioEditor();
+      renderStudioSettings();
+    }
+
+    function renderStudioList() {
+      const list = document.getElementById('studio-q-list');
+      document.getElementById('studio-q-count').textContent = editingQuiz.questions.length;
+      list.innerHTML = '';
+      editingQuiz.questions.forEach((q, idx) => {
+        const active = idx === selectedQIndex;
+        const item = document.createElement('div');
+        item.className = `p-2.5 rounded-xl cursor-pointer transition border ${active ? 'bg-fuchsia-600/30 border-fuchsia-400' : 'glass-light border-transparent hover:bg-white/10'}`;
+        item.onclick = () => { selectedQIndex = idx; renderStudioAll(); };
+        item.innerHTML = `
+          <div class="flex items-center justify-between gap-1 mb-1">
+            <span class="text-[11px] font-extrabold text-fuchsia-300">${idx + 1}. ${TYPE_LABELS[q.type] || q.type}</span>
+            <div class="flex items-center gap-1" onclick="event.stopPropagation()">
+              <button onclick="moveStudioQ(${idx}, -1)" class="px-1 text-[10px] hover:text-white text-slate-400" title="Monter">▲</button>
+              <button onclick="moveStudioQ(${idx}, 1)" class="px-1 text-[10px] hover:text-white text-slate-400" title="Descendre">▼</button>
+              <button onclick="dupStudioQ(${idx})" class="px-1 text-[10px] hover:text-white text-slate-400" title="Dupliquer">📋</button>
+              <button onclick="delStudioQ(${idx})" class="px-1 text-[10px] hover:text-red-300 text-slate-400" title="Supprimer">✕</button>
+            </div>
+          </div>
+          <p class="text-xs text-slate-200 truncate">${escapeHTML(q.title || 'Sans intitulé')}</p>
+        `;
+        list.appendChild(item);
+      });
+    }
+
+    window.moveStudioQ = (idx, dir) => {
+      const target = idx + dir;
+      if (target < 0 || target >= editingQuiz.questions.length) return;
+      const arr = editingQuiz.questions;
+      [arr[idx], arr[target]] = [arr[target], arr[idx]];
+      selectedQIndex = target;
+      markStudioDirty();
+      renderStudioAll();
+    };
+
+    window.dupStudioQ = (idx) => {
+      const copy = JSON.parse(JSON.stringify(editingQuiz.questions[idx]));
+      copy.id = 'q_' + Date.now();
+      editingQuiz.questions.splice(idx + 1, 0, copy);
+      selectedQIndex = idx + 1;
+      markStudioDirty();
+      renderStudioAll();
+    };
+
+    window.delStudioQ = (idx) => {
+      if (editingQuiz.questions.length <= 1) { showToast('Un quiz doit contenir au moins 1 écran.', 'warn'); return; }
+      editingQuiz.questions.splice(idx, 1);
+      selectedQIndex = Math.max(0, Math.min(selectedQIndex, editingQuiz.questions.length - 1));
+      markStudioDirty();
+      renderStudioAll();
+    };
+
+    window.openAddQuestionModal = () => {
+      const m = document.getElementById('add-q-modal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    };
+    window.closeAddQuestionModal = () => {
+      const m = document.getElementById('add-q-modal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    };
+
+    window.addQuestionOfType = (type) => {
+      const base = { id: 'q_' + Date.now(), type, title: '', timer: 20, pointsMult: 1, mediaType: 'none', mediaUrl: '' };
+      if (type === 'qcm') Object.assign(base, { title: 'Nouvelle question QCM ?', choices: ['Option 1', 'Option 2', 'Option 3', 'Option 4'], correctIndices: [0] });
+      else if (type === 'tf') Object.assign(base, { title: 'Vrai ou Faux ?', correctIndices: [0], timer: 15 });
+      else if (type === 'poll') Object.assign(base, { title: 'Votre avis ?', choices: ['Choix A', 'Choix B', 'Choix C', 'Choix D'], pointsMult: 0 });
+      else if (type === 'short') Object.assign(base, { title: 'Quelle est la réponse ?', acceptedAnswers: 'Paris, paris' });
+      else if (type === 'slider') Object.assign(base, { title: 'Estimez cette valeur', min: 0, max: 100, target: 50, tolerance: 10 });
+      else if (type === 'scale') Object.assign(base, { title: 'Notez de 1 à 5', pointsMult: 0 });
+      else if (type === 'nps') Object.assign(base, { title: 'Recommanderiez-vous ceci ? (0 à 10)', pointsMult: 0 });
+      else if (type === 'wordcloud') Object.assign(base, { title: 'Un mot qui vous vient à l\'esprit ?', pointsMult: 0 });
+      else if (type === 'open') Object.assign(base, { title: 'Partagez votre idée :', pointsMult: 0 });
+      else if (type === 'slide') Object.assign(base, { title: 'Titre de la diapositive', body: 'Texte d\'information...', slideTemplate: 'title', timer: 0, pointsMult: 0 });
+      else if (type === 'drawing') Object.assign(base, { title: 'Dessinez...', timer: 40, manualValidation: true, pointsMult: 1 });
+      else if (type === 'pin') Object.assign(base, { title: 'Placez votre pin\'s sur Paris !', mediaType: 'image', mediaUrl: FRANCE_MAP_SVG, targetX: 51, targetY: 33, radius: 10, timer: 25 });
+      else if (type === 'puzzle') Object.assign(base, { title: 'Remettez dans le bon ordre (1 → 4)', items: ['1er élément', '2e élément', '3e élément', '4e élément'], scoringMode: 'partial', timer: 30 });
+      else if (type === 'buzzer') Object.assign(base, { title: 'Buzzer : soyez le plus rapide !', timer: 25, pointsMult: 1 });
+
+      editingQuiz.questions.push(base);
+      selectedQIndex = editingQuiz.questions.length - 1;
+      closeAddQuestionModal();
+      markStudioDirty();
+      renderStudioAll();
+    };
+
+    // Compress local image to fit Firestore & PeerJS smoothly
+    window.handleStudioLocalImage = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const maxW = 720;
+          const scale = Math.min(1, maxW / img.width);
+          canvas.width = img.width * scale;
+          canvas.height = img.height * scale;
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          const q = editingQuiz.questions[selectedQIndex];
+          q.mediaType = 'image';
+          q.mediaUrl = canvas.toDataURL('image/jpeg', 0.72);
+          markStudioDirty();
+          renderStudioEditor();
+          showToast('Image compressée et ajoutée !', 'success');
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    };
+
+    function renderStudioEditor() {
+      const container = document.getElementById('studio-center');
+      const q = editingQuiz.questions[selectedQIndex];
+      if (!q) { container.innerHTML = ''; return; }
+
+      let typeHTML = '';
+      const colorClasses = ['kahoot-red', 'kahoot-blue', 'kahoot-yellow', 'kahoot-green'];
+      const shapes = ['▲', '◆', '●', '■'];
+
+      if (q.type === 'qcm' || q.type === 'poll') {
+        const choices = q.choices || ['', '', '', ''];
+        typeHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
+            ${choices.map((c, i) => `
+              <div class="${colorClasses[i]} rounded-2xl p-3 flex items-center gap-2 shadow-lg">
+                <span class="text-white/90 font-black text-lg w-6 text-center">${shapes[i]}</span>
+                <input type="text" value="${escapeHTML(c)}" placeholder="Réponse ${i+1}"
+                  class="flex-1 bg-black/25 text-white placeholder-white/60 rounded-xl px-3 py-2 text-sm font-bold focus:outline-none"
+                  oninput="updateQChoice(${i}, this.value)" />
+                ${q.type === 'qcm' ? `
+                  <button onclick="toggleQCorrect(${i})" class="w-8 h-8 rounded-full flex items-center justify-center font-black transition ${(q.correctIndices||[]).includes(i) ? 'bg-white text-emerald-600' : 'bg-black/30 text-white/50'}" title="Bonne réponse">✓</button>
+                ` : ''}
+              </div>
+            `).join('')}
+          </div>
+          <div class="flex gap-2 mt-3">
+            ${choices.length < 4 ? `<button onclick="addQChoice()" class="text-xs px-3 py-1.5 rounded-lg glass-light font-bold">+ Ajouter un choix</button>` : ''}
+            ${choices.length > 2 ? `<button onclick="removeQChoice()" class="text-xs px-3 py-1.5 rounded-lg glass-light font-bold">- Retirer le dernier</button>` : ''}
+          </div>
+        `;
+      } else if (q.type === 'tf') {
+        const corr = (q.correctIndices || [0])[0];
+        typeHTML = `
+          <div class="grid grid-cols-2 gap-4 mt-4">
+            <button onclick="setTFCorrect(0)" class="kahoot-blue p-6 rounded-2xl font-black text-xl flex items-center justify-between ${corr===0 ? 'ring-4 ring-white' : 'opacity-65'}">
+              <span>VRAI</span><span>${corr===0 ? '✅' : ''}</span>
+            </button>
+            <button onclick="setTFCorrect(1)" class="kahoot-red p-6 rounded-2xl font-black text-xl flex items-center justify-between ${corr===1 ? 'ring-4 ring-white' : 'opacity-65'}">
+              <span>FAUX</span><span>${corr===1 ? '✅' : ''}</span>
+            </button>
+          </div>
+        `;
+      } else if (q.type === 'short') {
+        typeHTML = `
+          <div class="mt-4 glass-light p-4 rounded-2xl">
+            <label class="block text-xs font-bold text-slate-300 mb-2">Réponses acceptées (séparées par des virgules — insensible aux majuscules/accents)</label>
+            <input type="text" value="${escapeHTML(q.acceptedAnswers || '')}" placeholder="Ex: Paris, paris, ville lumière"
+              class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-white/15 font-bold"
+              oninput="updateQField('acceptedAnswers', this.value)" />
+          </div>
+        `;
+      } else if (q.type === 'slider') {
+        typeHTML = `
+          <div class="mt-4 glass-light p-4 rounded-2xl grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div><label class="text-xs text-slate-400">Min</label><input type="number" value="${q.min ?? 0}" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-900 border border-white/15 font-bold" oninput="updateQField('min', Number(this.value))" /></div>
+            <div><label class="text-xs text-slate-400">Max</label><input type="number" value="${q.max ?? 100}" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-900 border border-white/15 font-bold" oninput="updateQField('max', Number(this.value))" /></div>
+            <div><label class="text-xs text-emerald-300">Valeur exacte</label><input type="number" value="${q.target ?? 50}" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-900 border border-emerald-400/50 font-bold" oninput="updateQField('target', Number(this.value))" /></div>
+            <div><label class="text-xs text-amber-300">Marge (±)</label><input type="number" value="${q.tolerance ?? 10}" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-900 border border-amber-400/50 font-bold" oninput="updateQField('tolerance', Number(this.value))" /></div>
+          </div>
+        `;
+      } else if (q.type === 'puzzle') {
+        const items = q.items || ['', '', '', ''];
+        typeHTML = `
+          <div class="mt-4 space-y-2.5">
+            <p class="text-xs text-fuchsia-300 font-bold">Saisissez les 4 éléments dans le BON ORDRE (1 → 4). Ils seront mélangés automatiquement sur les smartphones.</p>
+            ${items.map((txt, i) => `
+              <div class="${colorClasses[i]} rounded-xl p-2.5 flex items-center gap-3">
+                <span class="w-7 h-7 rounded-lg bg-black/30 flex items-center justify-center font-black">${i+1}</span>
+                <input type="text" value="${escapeHTML(txt)}" placeholder="Élément #${i+1}"
+                  class="flex-1 bg-black/25 text-white rounded-lg px-3 py-2 text-sm font-bold focus:outline-none"
+                  oninput="updateQPuzzleItem(${i}, this.value)" />
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (q.type === 'pin') {
+        const tx = q.targetX ?? 50, ty = q.targetY ?? 50, rad = q.radius ?? 10;
+        typeHTML = `
+          <div class="mt-4 space-y-3">
+            <p class="text-xs text-fuchsia-300 font-bold">Cliquez directement sur l'image ci-dessous pour placer la zone gagnante (cible verte) :</p>
+            <div class="flex justify-center">
+              <div class="relative inline-block max-w-full rounded-2xl overflow-hidden border-2 border-white/20 bg-slate-900 cursor-crosshair" onclick="setPinTargetFromClick(event)">
+                ${q.mediaUrl ? `<img src="${escapeHTML(q.mediaUrl)}" class="w-full max-w-[360px] max-h-[340px] object-contain block select-none pointer-events-none" />` : `<div class="p-12 text-center text-slate-400">Ajoutez une URL d'image ou importez une image ci-dessus.</div>`}
+                ${q.mediaUrl ? `<div style="left:${tx}%; top:${ty}%; width:${rad*2}%; aspect-ratio:1/1;" class="absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-4 border-emerald-400 bg-emerald-400/25 pointer-events-none flex items-center justify-center"><span class="w-2.5 h-2.5 rounded-full bg-emerald-300"></span></div>` : ''}
+              </div>
+            </div>
+            <div class="flex items-center gap-4 text-xs">
+              <span>Cible : <strong>X=${tx}%, Y=${ty}%</strong></span>
+              <label class="flex items-center gap-2 flex-1">
+                <span>Rayon toléré (${rad}%) :</span>
+                <input type="range" min="5" max="25" value="${rad}" class="flex-1 accent-emerald-400" oninput="updateQField('radius', Number(this.value)); renderStudioEditor();" />
+              </label>
+            </div>
+          </div>
+        `;
+      } else if (q.type === 'drawing') {
+        typeHTML = `
+          <div class="mt-4 glass-light p-4 rounded-2xl space-y-2 text-sm text-slate-300">
+            <p class="font-bold text-cyan-300">✏️ Mode Dessin Tactile</p>
+            <p class="text-xs">Les joueurs dessinent au doigt sur leur smartphone (5 couleurs, 2 tailles, gomme). Leurs dessins s'affichent en mosaïque sur votre écran Hôte.</p>
+            <label class="flex items-center gap-2 pt-2 cursor-pointer text-xs font-bold text-white">
+              <input type="checkbox" ${q.manualValidation ? 'checked' : ''} class="w-4 h-4 accent-cyan-400" onchange="updateQField('manualValidation', this.checked)" />
+              Permettre d'attribuer des points manuellement aux dessins gagnants (+Points)
+            </label>
+          </div>
+        `;
+      } else if (q.type === 'buzzer') {
+        typeHTML = `
+          <div class="mt-4 glass-light p-4 rounded-2xl border border-red-400/30 text-center">
+            <div class="w-20 h-20 rounded-full bg-red-600 mx-auto flex items-center justify-center font-black text-lg shadow-lg mb-2">BUZZ!</div>
+            <p class="text-xs text-slate-300">Le premier joueur à appuyer verrouille les autres buzzers. Vous validez ensuite sa réponse à l'oral (+points ou pénalité).</p>
+          </div>
+        `;
+      } else if (q.type === 'slide') {
+        typeHTML = `
+          <div class="mt-4 space-y-3">
+            <textarea rows="4" placeholder="Texte de la diapositive..." class="w-full p-3 rounded-xl bg-slate-900 border border-white/15 text-sm"
+              oninput="updateQField('body', this.value)">${escapeHTML(q.body || '')}</textarea>
+          </div>
+        `;
+      } else {
+        typeHTML = `<div class="mt-4 glass-light p-4 rounded-2xl text-xs text-slate-300">Les joueurs verront l'interface interactive dédiée au mode <strong>${TYPE_LABELS[q.type]}</strong> sur leur smartphone.</div>`;
+      }
+
+      container.innerHTML = `
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="px-3 py-1 rounded-full bg-fuchsia-500/20 text-fuchsia-300 text-xs font-extrabold">${TYPE_LABELS[q.type]}</span>
+            <span class="text-xs text-slate-400">Écran ${selectedQIndex + 1} / ${editingQuiz.questions.length}</span>
+          </div>
+
+          <input type="text" value="${escapeHTML(q.title || '')}" placeholder="Saisissez votre question ou consigne ici..."
+            class="w-full px-4 py-3.5 rounded-2xl bg-slate-900/80 border border-white/15 text-lg font-extrabold focus:border-fuchsia-400 focus:outline-none"
+            oninput="updateQField('title', this.value); renderStudioList();" />
+
+          <!-- Media Block -->
+          <div class="glass-light rounded-2xl p-3.5 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-bold text-slate-300">🎬 Média (Image, YouTube, Audio MP3)</span>
+              <div class="flex items-center gap-2">
+                <select class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-900 border border-white/15" onchange="updateQField('mediaType', this.value); renderStudioEditor();">
+                  <option value="none" ${q.mediaType==='none'?'selected':''}>Aucun média</option>
+                  <option value="image" ${q.mediaType==='image'?'selected':''}>Image (URL ou fichier)</option>
+                  <option value="youtube" ${q.mediaType==='youtube'?'selected':''}>Vidéo YouTube</option>
+                  <option value="audio" ${q.mediaType==='audio'?'selected':''}>Audio MP3 (URL)</option>
+                </select>
+                <label class="text-xs px-2.5 py-1.5 rounded-lg bg-fuchsia-600/30 hover:bg-fuchsia-600/50 cursor-pointer font-bold">
+                  📁 Image PC
+                  <input type="file" accept="image/*" class="hidden" onchange="handleStudioLocalImage(event)" />
+                </label>
+              </div>
+            </div>
+            ${q.mediaType !== 'none' ? `
+              <input type="text" value="${escapeHTML(q.mediaUrl || '')}" placeholder="Collez l'URL ici..."
+                class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-white/15 text-xs"
+                oninput="updateQField('mediaUrl', this.value)" />
+              ${q.mediaType === 'image' && q.mediaUrl && q.type !== 'pin' ? `<img src="${escapeHTML(q.mediaUrl)}" class="max-h-40 rounded-xl mx-auto object-contain" />` : ''}
+            ` : ''}
+          </div>
+
+          ${typeHTML}
+        </div>
+      `;
+    }
+
+    function renderStudioSettings() {
+      const box = document.getElementById('studio-right');
+      const q = editingQuiz.questions[selectedQIndex];
+      if (!q) { box.innerHTML = ''; return; }
+      box.innerHTML = `
+        <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Paramètres de l'écran</h4>
+        <div>
+          <label class="block text-xs font-bold text-slate-300 mb-1.5">⏱️ Chronomètre (secondes)</label>
+          <select class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-white/15 text-sm font-bold" onchange="updateQField('timer', Number(this.value))">
+            ${[0, 10, 15, 20, 30, 45, 60, 90, 120].map(t => `<option value="${t}" ${(q.timer??20)===t?'selected':''}>${t===0 ? 'Sans limite' : t + ' secondes'}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-300 mb-1.5">🏆 Multiplicateur de points</label>
+          <select class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-white/15 text-sm font-bold" onchange="updateQField('pointsMult', Number(this.value))">
+            <option value="1" ${(q.pointsMult??1)===1?'selected':''}>Normaux (x1)</option>
+            <option value="2" ${(q.pointsMult??1)===2?'selected':''}>Points Doubles (x2)</option>
+            <option value="0" ${(q.pointsMult??1)===0?'selected':''}>Aucun point (0 pt)</option>
+          </select>
+        </div>
+        ${q.type === 'puzzle' ? `
+          <div>
+            <label class="block text-xs font-bold text-slate-300 mb-1.5">🧩 Notation Puzzle</label>
+            <select class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-white/15 text-sm font-bold" onchange="updateQField('scoringMode', this.value)">
+              <option value="partial" ${q.scoringMode==='partial'?'selected':''}>Points partiels (25% par élément bien placé)</option>
+              <option value="exact" ${q.scoringMode==='exact'?'selected':''}>Tout ou rien (ordre exact requis)</option>
+            </select>
+          </div>
+        ` : ''}
+      `;
+    }
+
+    window.updateQField = (field, val) => { editingQuiz.questions[selectedQIndex][field] = val; markStudioDirty(); };
+    window.updateQChoice = (i, val) => { editingQuiz.questions[selectedQIndex].choices[i] = val; markStudioDirty(); };
+    window.toggleQCorrect = (i) => {
+      const q = editingQuiz.questions[selectedQIndex];
+      if (!q.correctIndices) q.correctIndices = [];
+      const pos = q.correctIndices.indexOf(i);
+      if (pos >= 0 && q.correctIndices.length > 1) q.correctIndices.splice(pos, 1);
+      else if (pos < 0) q.correctIndices.push(i);
+      markStudioDirty(); renderStudioEditor();
+    };
+    window.addQChoice = () => { editingQuiz.questions[selectedQIndex].choices.push('Nouvelle option'); markStudioDirty(); renderStudioEditor(); };
+    window.removeQChoice = () => { editingQuiz.questions[selectedQIndex].choices.pop(); markStudioDirty(); renderStudioEditor(); };
+    window.setTFCorrect = (idx) => { editingQuiz.questions[selectedQIndex].correctIndices = [idx]; markStudioDirty(); renderStudioEditor(); };
+    window.updateQPuzzleItem = (i, val) => { editingQuiz.questions[selectedQIndex].items[i] = val; markStudioDirty(); };
+    window.setPinTargetFromClick = (e) => {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const x = Math.round(((e.clientX - rect.left) / rect.width) * 100);
+      const y = Math.round(((e.clientY - rect.top) / rect.height) * 100);
+      const q = editingQuiz.questions[selectedQIndex];
+      q.targetX = Math.max(0, Math.min(100, x));
+      q.targetY = Math.max(0, Math.min(100, y));
+      markStudioDirty(); renderStudioEditor();
+    };
+
+    // ==================== RULES & JOKERS MODAL ====================
+    function getActiveRulesTarget() { return hostQuiz || editingQuiz; }
+
+    window.openRulesModal = () => {
+      const target = getActiveRulesTarget();
+      if (!target) return;
+      const r = { ...defaultRules(), ...(target.rules || {}) };
+      r.jokers = { ...defaultRules().jokers, ...(r.jokers || {}) };
+
+      document.getElementById('rule-speed-mode').value = r.speedMode;
+      document.getElementById('rule-base-points').value = r.basePoints;
+      document.getElementById('rule-min-pct').value = r.minPct;
+      document.getElementById('rule-curve').value = r.curve;
+      document.getElementById('rule-first-bonus').value = r.firstBonus;
+      document.getElementById('rule-streak-bonus').value = r.streakBonus;
+      document.getElementById('rule-penalty').value = r.penalty;
+      document.getElementById('rule-shuffle-q').checked = !!r.shuffleQuestions;
+      document.getElementById('rule-shuffle-a').checked = !!r.shuffleAnswers;
+      document.getElementById('rule-show-mobile').checked = r.showOnMobile !== false;
+
+      document.getElementById('rule-jokers-enabled').checked = !!r.jokers.enabled;
+      document.getElementById('rule-joker-5050-on').checked = !!r.jokers.fifty?.enabled;
+      document.getElementById('rule-joker-5050-max').value = r.jokers.fifty?.max ?? 1;
+      document.getElementById('rule-joker-x2-on').checked = !!r.jokers.x2?.enabled;
+      document.getElementById('rule-joker-x2-max').value = r.jokers.x2?.max ?? 1;
+      document.getElementById('rule-joker-shield-on').checked = !!r.jokers.shield?.enabled;
+      document.getElementById('rule-joker-shield-max').value = r.jokers.shield?.max ?? 1;
+
+      toggleCustomSpeedUI();
+      toggleJokersUI();
+      const m = document.getElementById('rules-modal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    };
+
+    window.closeRulesModal = () => {
+      const m = document.getElementById('rules-modal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    };
+
+    window.toggleCustomSpeedUI = () => {
+      const mode = document.getElementById('rule-speed-mode').value;
+      document.getElementById('rule-custom-speed-box').classList.toggle('hidden', mode !== 'custom');
+    };
+
+    window.toggleJokersUI = () => {
+      const on = document.getElementById('rule-jokers-enabled').checked;
+      document.getElementById('rule-jokers-list').style.opacity = on ? '1' : '0.4';
+    };
+
+    window.saveRulesModal = () => {
+      const target = getActiveRulesTarget();
+      if (!target) return;
+      target.rules = {
+        speedMode: document.getElementById('rule-speed-mode').value,
+        basePoints: Number(document.getElementById('rule-base-points').value) || 1000,
+        minPct: Number(document.getElementById('rule-min-pct').value) || 50,
+        curve: document.getElementById('rule-curve').value,
+        firstBonus: Number(document.getElementById('rule-first-bonus').value) || 0,
+        streakBonus: Number(document.getElementById('rule-streak-bonus').value) || 0,
+        penalty: Number(document.getElementById('rule-penalty').value) || 0,
+        shuffleQuestions: document.getElementById('rule-shuffle-q').checked,
+        shuffleAnswers: document.getElementById('rule-shuffle-a').checked,
+        showOnMobile: document.getElementById('rule-show-mobile').checked,
+        jokers: {
+          enabled: document.getElementById('rule-jokers-enabled').checked,
+          fifty: { enabled: document.getElementById('rule-joker-5050-on').checked, max: Number(document.getElementById('rule-joker-5050-max').value) || 0 },
+          x2: { enabled: document.getElementById('rule-joker-x2-on').checked, max: Number(document.getElementById('rule-joker-x2-max').value) || 0 },
+          shield: { enabled: document.getElementById('rule-joker-shield-on').checked, max: Number(document.getElementById('rule-joker-shield-max').value) || 0 }
+        }
+      };
+      if (editingQuiz && !hostQuiz) markStudioDirty();
+      closeRulesModal();
+      showToast('Règles & Jokers mis à jour !', 'success');
+    };
+
+    // ==================== HOST LIVE ENGINE (PEERJS) ====================
+    function startHostSession(quiz) {
+      hostQuiz = quiz;
+      if (!hostQuiz.rules) hostQuiz.rules = defaultRules();
+      hostPlayers = {};
+      hostAnswers = {};
+      hostPhase = 'lobby';
+      hostQIdx = 0;
+      hostPin = String(Math.floor(100000 + Math.random() * 900000));
+
+      document.getElementById('host-top-pin').textContent = hostPin;
+      document.getElementById('host-q-progress').classList.add('hidden');
+      document.getElementById('host-lobby-rules-btn').classList.remove('hidden');
+      showView('view-host');
+      renderHostLobby();
+
+      if (hostPeer) { try { hostPeer.destroy(); } catch(e){} }
+      hostPeer = new Peer('mouahoot-' + hostPin);
+
+      hostPeer.on('open', () => {
+        showToast(`Salle ouverte ! Code PIN : ${hostPin}`, 'success');
+        startBgMusic('lobby');
+      });
+
+      hostPeer.on('connection', (conn) => {
+        conn.on('data', (msg) => handleHostMessage(conn, msg));
+        conn.on('close', () => {
+          // Keep player score in memory for reconnection
+        });
+      });
+
+      hostPeer.on('error', (err) => {
+        console.error('PeerJS Host error:', err);
+        showToast('Erreur réseau PeerJS : ' + err.type, 'error');
+      });
+    }
+
+    function broadcastToPlayers(payload) {
+      Object.values(hostPlayers).forEach(p => {
+        if (p.conn && p.conn.open) {
+          try { p.conn.send(payload); } catch (e) {}
+        }
+      });
+    }
+
+    function getInitialPlayerJokers() {
+      const jk = hostQuiz.rules?.jokers || defaultRules().jokers;
+      if (!jk.enabled) return { fifty: 0, x2: 0, shield: 0 };
+      return {
+        fifty: jk.fifty?.enabled ? (jk.fifty.max || 0) : 0,
+        x2: jk.x2?.enabled ? (jk.x2.max || 0) : 0,
+        shield: jk.shield?.enabled ? (jk.shield.max || 0) : 0
+      };
+    }
+
+    function handleHostMessage(conn, msg) {
+      if (msg.type === 'join') {
+        const pid = msg.playerId || conn.peer;
+        if (hostPlayers[pid]) {
+          // Reconnection!
+          hostPlayers[pid].conn = conn;
+          hostPlayers[pid].name = msg.name || hostPlayers[pid].name;
+          hostPlayers[pid].avatar = msg.avatar || hostPlayers[pid].avatar;
+        } else {
+          hostPlayers[pid] = {
+            id: pid, name: msg.name || 'Joueur', avatar: msg.avatar || '🦊',
+            score: 0, streak: 0, conn,
+            jokers: getInitialPlayerJokers(),
+            activeJokers: { x2: false, shield: false },
+            lastDelta: 0, lastCorrect: false
+          };
+        }
+        conn.send({ type: 'joined', player: { id: pid, score: hostPlayers[pid].score, streak: hostPlayers[pid].streak, jokers: hostPlayers[pid].jokers }, phase: hostPhase });
+        if (hostPhase === 'lobby') renderHostLobbyPlayers();
+        else if (hostPhase === 'question') sendCurrentQuestionToPlayer(hostPlayers[pid]);
+      }
+      else if (msg.type === 'use_joker') {
+        const p = hostPlayers[msg.playerId];
+        if (!p || hostPhase !== 'question') return;
+        if (msg.joker === 'fifty' && p.jokers.fifty > 0) {
+          p.jokers.fifty--;
+          const q = hostQuiz.questions[hostQIdx];
+          const wrongIndices = [0,1,2,3].filter(i => !(q.correctIndices||[]).includes(i));
+          const toHide = wrongIndices.sort(() => Math.random() - 0.5).slice(0, 2);
+          p.conn.send({ type: 'joker_applied', joker: 'fifty', hiddenChoices: toHide, jokers: p.jokers });
+        } else if (msg.joker === 'x2' && p.jokers.x2 > 0) {
+          p.jokers.x2--;
+          p.activeJokers.x2 = true;
+          p.conn.send({ type: 'joker_applied', joker: 'x2', jokers: p.jokers });
+        } else if (msg.joker === 'shield' && p.jokers.shield > 0) {
+          p.jokers.shield--;
+          p.activeJokers.shield = true;
+          p.conn.send({ type: 'joker_applied', joker: 'shield', jokers: p.jokers });
+        }
+      }
+      else if (msg.type === 'answer') {
+        if (hostPhase !== 'question') return;
+        const p = hostPlayers[msg.playerId];
+        if (!p) return;
+        const q = hostQuiz.questions[hostQIdx];
+
+        // Buzzer special handling
+        if (q.type === 'buzzer') {
+          if (hostBuzzerWinner) return; // already locked
+          hostBuzzerWinner = p.id;
+          playSFX('buzz');
+          broadcastToPlayers({ type: 'buzzer_locked', winnerName: p.name, winnerAvatar: p.avatar, winnerId: p.id });
+          renderHostBuzzerOverlay();
+          return;
+        }
+
+        if (hostAnswers[p.id]) return;
+        hostAnswers[p.id] = { value: msg.value, timeMs: Date.now() - hostQStartTime, playerId: p.id };
+        updateHostAnswerCounter();
+
+        // Live updates for wordcloud / open / drawing
+        if (q.type === 'wordcloud' || q.type === 'open' || q.type === 'drawing') {
+          renderHostLiveSubmissions();
+        }
+        // Auto-finish if everyone answered (except buzzer)
+        const totalP = Object.keys(hostPlayers).length;
+        if (totalP > 0 && Object.keys(hostAnswers).length >= totalP && q.type !== 'drawing') {
+          finishCurrentQuestion();
+        }
+      }
+    }
+
+    function renderHostLobby() {
+      const stage = document.getElementById('host-stage');
+      const joinUrl = `${window.location.origin}${window.location.pathname}?pin=${hostPin}`;
+      stage.innerHTML = `
+        <div class="w-full max-w-4xl space-y-6 animate-pop">
+          <div class="glass rounded-3xl p-6 sm:p-8 flex flex-col md:flex-row items-center justify-between gap-6">
+            <div class="text-center md:text-left">
+              <p class="text-xs font-extrabold uppercase tracking-widest text-fuchsia-300 mb-1">Rejoignez sur votre smartphone</p>
+              <div class="text-5xl sm:text-7xl font-black tracking-widest text-white mb-2">${hostPin}</div>
+              <p class="text-xs text-slate-400 break-all max-w-md">${escapeHTML(joinUrl)}</p>
+            </div>
+            <div id="host-qrcode" class="bg-white p-3 rounded-2xl shadow-xl"></div>
+          </div>
+
+          <div class="glass rounded-3xl p-6">
+            <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
+              <div class="flex items-center gap-3">
+                <span class="text-2xl">👥</span>
+                <h2 class="text-xl font-black"><span id="lobby-player-count">0</span> joueur(s) connecté(s)</h2>
+              </div>
+              <button onclick="startGameFromLobby()" class="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 font-black text-lg text-slate-950 btn-3d">
+                Démarrer la partie ▶
+              </button>
+            </div>
+            <p class="text-xs text-slate-400 mb-4">Cliquez sur un pseudo pour l'expulser.</p>
+            <div id="lobby-players-grid" class="flex flex-wrap gap-2.5 min-h-[70px]"></div>
+          </div>
+        </div>
+      `;
+      new QRCode(document.getElementById('host-qrcode'), { text: joinUrl, width: 150, height: 150 });
+      renderHostLobbyPlayers();
+    }
+
+    function renderHostLobbyPlayers() {
+      const grid = document.getElementById('lobby-players-grid');
+      const countEl = document.getElementById('lobby-player-count');
+      if (!grid) return;
+      const list = Object.values(hostPlayers);
+      countEl.textContent = list.length;
+      grid.innerHTML = list.map(p => `
+        <button onclick="kickPlayer('${p.id}')" class="px-4 py-2 rounded-xl glass-light hover:bg-red-500/30 hover:line-through font-bold text-sm flex items-center gap-2 transition animate-pop" title="Cliquer pour expulser">
+          <span class="text-lg">${p.avatar}</span><span>${escapeHTML(p.name)}</span>
+        </button>
+      `).join('');
+    }
+
+    window.kickPlayer = (pid) => {
+      const p = hostPlayers[pid];
+      if (!p) return;
+      try { p.conn.send({ type: 'kicked' }); p.conn.close(); } catch(e){}
+      delete hostPlayers[pid];
+      renderHostLobbyPlayers();
+      showToast(`${p.name} a été expulsé.`, 'info');
+    };
+
+    window.startGameFromLobby = () => {
+      if (!hostQuiz.questions.length) { showToast('Ce quiz ne contient aucune question.', 'error'); return; }
+      if (hostQuiz.rules.shuffleQuestions) {
+        hostQuiz.questions = hostQuiz.questions.sort(() => Math.random() - 0.5);
+      }
+      document.getElementById('host-lobby-rules-btn').classList.add('hidden');
+      document.getElementById('host-q-progress').classList.remove('hidden');
+      hostQIdx = 0;
+      launchHostQuestion();
+    };
+
+    function launchHostQuestion() {
+      const q = hostQuiz.questions[hostQIdx];
+      hostPhase = 'question';
+      hostAnswers = {};
+      hostHiddenItems = new Set();
+      hostAwardedDrawings = new Set();
+      hostBuzzerWinner = null;
+      hostQStartTime = Date.now();
+      Object.values(hostPlayers).forEach(p => { p.activeJokers = { x2: false, shield: false }; p.lastDelta = 0; p.lastCorrect = false; });
+
+      document.getElementById('host-q-progress').textContent = `Écran ${hostQIdx + 1} / ${hostQuiz.questions.length}`;
+      startBgMusic('question');
+
+      // Send to all players
+      Object.values(hostPlayers).forEach(p => sendCurrentQuestionToPlayer(p));
+
+      renderHostQuestionStage(q);
+
+      if (hostTimer) clearInterval(hostTimer);
+      hostTimeLeft = q.timer || 0;
+      if (hostTimeLeft > 0) {
+        hostTimer = setInterval(() => {
+          hostTimeLeft--;
+          const el = document.getElementById('host-timer-val');
+          if (el) el.textContent = hostTimeLeft;
+          if (hostTimeLeft <= 5 && hostTimeLeft > 0) playSFX('tick');
+          if (hostTimeLeft <= 0) finishCurrentQuestion();
+        }, 1000);
+      }
+    }
+
+    function sendCurrentQuestionToPlayer(p) {
+      const q = hostQuiz.questions[hostQIdx];
+      const payload = {
+        type: 'question',
+        qType: q.type,
+        title: hostQuiz.rules.showOnMobile !== false ? q.title : '',
+        choices: q.choices || [],
+        min: q.min, max: q.max,
+        mediaUrl: q.type === 'pin' ? q.mediaUrl : '',
+        puzzleItems: q.type === 'puzzle' ? (q.items || []).map((text, origIdx) => ({ origIdx, text })).sort(() => Math.random() - 0.5) : [],
+        jokers: p.jokers,
+        jokersEnabled: !!hostQuiz.rules?.jokers?.enabled
+      };
+      if (p.conn && p.conn.open) p.conn.send(payload);
+    }
+
+    function renderHostMedia(q) {
+      if (!q.mediaUrl || q.mediaType === 'none' || q.type === 'pin') return '';
+      if (q.mediaType === 'image') return `<img src="${escapeHTML(q.mediaUrl)}" class="max-h-56 rounded-2xl mx-auto shadow-lg object-contain" />`;
+      if (q.mediaType === 'audio') return `<audio src="${escapeHTML(q.mediaUrl)}" controls autoplay class="mx-auto"></audio>`;
+      if (q.mediaType === 'youtube') {
+        const match = q.mediaUrl.match(/(?:v=|youtu\.be\/)([^&?/]+)/);
+        if (match) return `<iframe class="w-full max-w-lg aspect-video rounded-2xl mx-auto" src="https://www.youtube.com/embed/${match[1]}?autoplay=1" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
+      }
+      return '';
+    }
+
+    function renderHostQuestionStage(q) {
+      const stage = document.getElementById('host-stage');
+      const colorClasses = ['kahoot-red', 'kahoot-blue', 'kahoot-yellow', 'kahoot-green'];
+      const shapes = ['▲', '◆', '●', '■'];
+
+      let bodyHTML = '';
+      if (q.type === 'slide') {
+        bodyHTML = `<div class="glass rounded-3xl p-8 text-center max-w-3xl mx-auto"><p class="text-xl text-slate-200 whitespace-pre-line">${escapeHTML(q.body || '')}</p></div>`;
+      } else if (q.type === 'qcm' || q.type === 'poll') {
+        bodyHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">${(q.choices||[]).map((c, i) => `
+          <div class="${colorClasses[i]} p-5 rounded-2xl font-extrabold text-lg flex items-center gap-3 shadow-lg">
+            <span class="text-2xl">${shapes[i]}</span><span>${escapeHTML(c)}</span>
+          </div>`).join('')}</div>`;
+      } else if (q.type === 'tf') {
+        bodyHTML = `<div class="grid grid-cols-2 gap-4 w-full"><div class="kahoot-blue p-6 rounded-2xl font-black text-2xl text-center">VRAI</div><div class="kahoot-red p-6 rounded-2xl font-black text-2xl text-center">FAUX</div></div>`;
+      } else if (q.type === 'pin') {
+        bodyHTML = `<div class="flex justify-center"><div class="relative inline-block rounded-2xl overflow-hidden border-2 border-white/20 bg-slate-900"><img src="${escapeHTML(q.mediaUrl)}" class="w-full max-w-[420px] max-h-[420px] object-contain block" /></div></div>`;
+      } else if (q.type === 'buzzer') {
+        bodyHTML = `<div id="host-buzzer-zone" class="glass rounded-3xl p-10 text-center w-full max-w-xl mx-auto"><div class="text-6xl mb-3">🚨</div><p class="text-xl font-extrabold text-slate-200">En attente du premier Buzzer...</p></div>`;
+      } else if (q.type === 'wordcloud' || q.type === 'open' || q.type === 'drawing') {
+        bodyHTML = `<div id="host-live-submissions" class="w-full min-h-[200px] glass rounded-3xl p-4 flex flex-wrap gap-3 items-center justify-center"></div>`;
+      }
+
+      stage.innerHTML = `
+        <div class="w-full space-y-5 animate-pop">
+          <div class="flex items-center justify-between gap-4">
+            <div class="w-16 h-16 rounded-full bg-fuchsia-600 flex items-center justify-center font-black text-2xl shadow-lg">
+              <span id="host-timer-val">${q.timer > 0 ? q.timer : '∞'}</span>
+            </div>
+            <h2 class="flex-1 text-center text-2xl sm:text-4xl font-black leading-tight">${escapeHTML(q.title)}</h2>
+            <div class="text-right">
+              <div class="text-2xl font-black text-cyan-300"><span id="host-ans-count">0</span> / ${Object.keys(hostPlayers).length}</div>
+              <div class="text-xs text-slate-400">réponses</div>
+            </div>
+          </div>
+
+          ${renderHostMedia(q)}
+          ${bodyHTML}
+
+          <div class="flex justify-end pt-2">
+            <button onclick="finishCurrentQuestion()" class="px-6 py-3 rounded-xl bg-white text-slate-950 hover:bg-slate-200 font-black text-sm btn-3d">
+              ${q.type === 'slide' ? 'Suivant ▶' : 'Passer / Voir les résultats ▶'}
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function updateHostAnswerCounter() {
+      const el = document.getElementById('host-ans-count');
+      if (el) el.textContent = Object.keys(hostAnswers).length;
+    }
+
+    function renderHostBuzzerOverlay() {
+      const zone = document.getElementById('host-buzzer-zone');
+      const p = hostPlayers[hostBuzzerWinner];
+      if (!zone || !p) return;
+      zone.innerHTML = `
+        <div class="animate-pop space-y-4">
+          <div class="text-7xl">${p.avatar}</div>
+          <div class="text-4xl font-black text-amber-300">${escapeHTML(p.name)} a buzzé !</div>
+          <div class="flex flex-wrap justify-center gap-3 pt-4">
+            <button onclick="resolveBuzzer(true)" class="px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black btn-3d">✅ Bonne réponse (+points)</button>
+            <button onclick="resolveBuzzer(false)" class="px-5 py-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-black btn-3d">❌ Mauvaise réponse (rouvrir)</button>
+            <button onclick="resetBuzzer()" class="px-5 py-3 rounded-xl glass-light hover:bg-white/20 font-bold">🔄 Réinitialiser</button>
+          </div>
+        </div>
+      `;
+    }
+
+    window.resolveBuzzer = (isCorrect) => {
+      const p = hostPlayers[hostBuzzerWinner];
+      const q = hostQuiz.questions[hostQIdx];
+      if (!p) return;
+      const pts = (hostQuiz.rules.basePoints || 1000) * (q.pointsMult ?? 1);
+      if (isCorrect) {
+        const mult = p.activeJokers.x2 ? 2 : 1;
+        const delta = pts * mult;
+        p.score += delta;
+        p.streak++;
+        p.lastDelta = delta;
+        p.lastCorrect = true;
+        playSFX('correct');
+        if (p.conn?.open) p.conn.send({ type: 'feedback', correct: true, delta, score: p.score, streak: p.streak });
+        finishCurrentQuestion();
+      } else {
+        const pen = p.activeJokers.shield ? 0 : (hostQuiz.rules.penalty || 0);
+        p.score = Math.max(0, p.score - pen);
+        if (!p.activeJokers.shield) p.streak = 0;
+        playSFX('wrong');
+        if (p.conn?.open) p.conn.send({ type: 'feedback', correct: false, delta: -pen, score: p.score, streak: p.streak });
+        resetBuzzer();
+      }
+    };
+
+    window.resetBuzzer = () => {
+      hostBuzzerWinner = null;
+      broadcastToPlayers({ type: 'buzzer_unlocked' });
+      const zone = document.getElementById('host-buzzer-zone');
+      if (zone) zone.innerHTML = `<div class="text-6xl mb-3">🚨</div><p class="text-xl font-extrabold text-slate-200">Buzzer rouvert ! En attente...</p>`;
+    };
+
+    function renderHostLiveSubmissions() {
+      const box = document.getElementById('host-live-submissions');
+      const q = hostQuiz.questions[hostQIdx];
+      if (!box) return;
+      const entries = Object.values(hostAnswers).filter(a => !hostHiddenItems.has(a.playerId));
+
+      if (q.type === 'wordcloud') {
+        const counts = {};
+        entries.forEach(a => { const w = String(a.value || '').trim().toLowerCase(); if (w) counts[w] = (counts[w] || 0) + 1; });
+        box.innerHTML = Object.entries(counts).map(([word, cnt]) => `
+          <span style="font-size:${Math.min(48, 16 + cnt * 8)}px" class="px-3 py-1 rounded-xl bg-fuchsia-500/25 font-black text-fuchsia-200 animate-pop">${escapeHTML(word)}</span>
+        `).join('') || '<span class="text-slate-400 text-sm">Les mots apparaîtront ici...</span>';
+      } else if (q.type === 'open') {
+        box.innerHTML = entries.map(a => {
+          const p = hostPlayers[a.playerId];
+          return `
+            <div class="bg-amber-200 text-slate-900 p-3.5 rounded-2xl max-w-xs shadow-lg relative animate-pop">
+              <button onclick="moderateHostItem('${a.playerId}')" class="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-red-600 text-white text-xs font-bold" title="Masquer">✕</button>
+              <p class="font-bold text-sm">${escapeHTML(a.value)}</p>
+              <p class="text-[10px] text-slate-600 mt-1 font-semibold">— ${escapeHTML(p?.name || '')}</p>
+            </div>
+          `;
+        }).join('');
+      } else if (q.type === 'drawing') {
+        box.innerHTML = entries.map(a => {
+          const p = hostPlayers[a.playerId];
+          const awarded = hostAwardedDrawings.has(a.playerId);
+          return `
+            <div class="glass-light rounded-2xl p-2.5 w-48 flex flex-col gap-2 animate-pop">
+              <img src="${a.value}" onclick="openDrawingLightbox('${escapeHTML(p?.name||'')}', '${a.value}')" class="w-full h-36 object-contain bg-white rounded-xl cursor-zoom-in" />
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-xs font-bold truncate">${p?.avatar||''} ${escapeHTML(p?.name||'')}</span>
+                <div class="flex gap-1">
+                  ${q.manualValidation ? `<button onclick="awardDrawingPoints('${a.playerId}')" class="px-2 py-1 rounded-lg text-[10px] font-black ${awarded ? 'bg-emerald-500 text-slate-950' : 'bg-fuchsia-600 text-white'}">${awarded ? '✓ +Pts' : '+ Pts'}</button>` : ''}
+                  <button onclick="moderateHostItem('${a.playerId}')" class="px-1.5 py-1 rounded-lg bg-red-500/30 text-red-200 text-[10px]" title="Masquer">✕</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('') || '<span class="text-slate-400 text-sm">Les dessins apparaîtront ici en direct...</span>';
+      }
+    }
+
+    window.moderateHostItem = (pid) => { hostHiddenItems.add(pid); renderHostLiveSubmissions(); };
+    window.openDrawingLightbox = (author, src) => {
+      document.getElementById('lightbox-author').textContent = 'Dessin de ' + author;
+      document.getElementById('lightbox-img').src = src;
+      const lb = document.getElementById('drawing-lightbox');
+      lb.classList.remove('hidden'); lb.classList.add('flex');
+    };
+    window.closeDrawingLightbox = () => {
+      const lb = document.getElementById('drawing-lightbox');
+      lb.classList.add('hidden'); lb.classList.remove('flex');
+    };
+
+    window.awardDrawingPoints = (pid) => {
+      if (hostAwardedDrawings.has(pid)) return;
+      const p = hostPlayers[pid];
+      const q = hostQuiz.questions[hostQIdx];
+      if (!p) return;
+      hostAwardedDrawings.add(pid);
+      const pts = (hostQuiz.rules.basePoints || 1000) * (q.pointsMult ?? 1) * (p.activeJokers.x2 ? 2 : 1);
+      p.score += pts;
+      p.lastDelta = pts;
+      p.lastCorrect = true;
+      playSFX('correct');
+      showToast(`+${pts} pts attribués à ${p.name} !`, 'success');
+      renderHostLiveSubmissions();
+    };
+
+    // ==================== SCORING CALCULATION ====================
+    function calculateSpeedFactor(timeMs, totalSec) {
+      const r = hostQuiz.rules || defaultRules();
+      if (r.speedMode === 'fixed' || !totalSec) return 1;
+      const ratio = Math.max(0, Math.min(1, 1 - (timeMs / (totalSec * 1000))));
+      if (r.speedMode === 'standard') return 0.5 + 0.5 * ratio;
+      if (r.speedMode === 'ultrafast') return Math.pow(ratio, 2);
+      // custom
+      const minF = (r.minPct ?? 50) / 100;
+      const curved = r.curve === 'exp' ? Math.pow(ratio, 2) : ratio;
+      return minF + (1 - minF) * curved;
+    }
+
+    window.finishCurrentQuestion = () => {
+      if (hostTimer) { clearInterval(hostTimer); hostTimer = null; }
+      stopBgMusic();
+      const q = hostQuiz.questions[hostQIdx];
+
+      if (q.type === 'slide') {
+        nextHostQuestion();
+        return;
+      }
+
+      hostPhase = 'results';
+      const r = hostQuiz.rules || defaultRules();
+      const base = (r.basePoints || 1000) * (q.pointsMult ?? 1);
+      let firstAwarded = false;
+
+      // Sort answers by speed to award firstBonus fairly
+      const sortedAns = Object.values(hostAnswers).sort((a, b) => a.timeMs - b.timeMs);
+
+      if (q.type !== 'buzzer' && q.type !== 'drawing') {
+        sortedAns.forEach(ans => {
+          const p = hostPlayers[ans.playerId];
+          if (!p) return;
+          let correctness = 0; // 0 to 1
+
+          if (q.type === 'qcm' || q.type === 'tf') {
+            if ((q.correctIndices || []).includes(Number(ans.value))) correctness = 1;
+          } else if (q.type === 'short') {
+            const accepted = String(q.acceptedAnswers || '').split(',').map(normalizeText).filter(Boolean);
+            if (accepted.includes(normalizeText(ans.value))) correctness = 1;
+          } else if (q.type === 'slider') {
+            const diff = Math.abs(Number(ans.value) - Number(q.target));
+            if (diff <= Number(q.tolerance || 0)) correctness = 1;
+          } else if (q.type === 'puzzle') {
+            const arr = ans.value || [];
+            let rightCount = 0;
+            arr.forEach((origIdx, pos) => { if (origIdx === pos) rightCount++; });
+            if (q.scoringMode === 'exact') correctness = rightCount === 4 ? 1 : 0;
+            else correctness = rightCount / 4;
+          } else if (q.type === 'pin') {
+            const dx = (ans.value?.x ?? -100) - (q.targetX ?? 50);
+            const dy = (ans.value?.y ?? -100) - (q.targetY ?? 50);
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            const rad = q.radius ?? 10;
+            if (dist <= rad) correctness = 1;
+            else if (dist <= rad * 2) correctness = Math.max(0, 1 - (dist - rad) / rad) * 0.5;
+          }
+
+          if (base === 0 || ['poll', 'scale', 'nps', 'wordcloud', 'open'].includes(q.type)) {
+            p.lastCorrect = true; p.lastDelta = 0;
+          } else if (correctness > 0) {
+            let pts = Math.round(base * correctness * calculateSpeedFactor(ans.timeMs, q.timer));
+            if (!firstAwarded && correctness === 1 && r.firstBonus) { pts += r.firstBonus; firstAwarded = true; }
+            p.streak++;
+            if (p.streak >= 2 && r.streakBonus) pts += r.streakBonus * (p.streak - 1);
+            if (p.activeJokers.x2) pts *= 2;
+            p.score += pts;
+            p.lastDelta = pts;
+            p.lastCorrect = true;
+          } else {
+            const pen = p.activeJokers.shield ? 0 : (r.penalty || 0);
+            p.score = Math.max(0, p.score - pen);
+            if (!p.activeJokers.shield) p.streak = 0;
+            p.lastDelta = -pen;
+            p.lastCorrect = false;
+          }
+        });
+
+        // Notify players of their feedback
+        const ranked = Object.values(hostPlayers).sort((a, b) => b.score - a.score);
+        ranked.forEach((p, idx) => {
+          if (p.conn?.open) {
+            p.conn.send({ type: 'feedback', correct: p.lastCorrect, delta: p.lastDelta, score: p.score, streak: p.streak, rank: idx + 1 });
+          }
+        });
+      }
+
+      renderHostResultsStage(q);
+    };
+
+    function renderHostResultsStage(q) {
+      const stage = document.getElementById('host-stage');
+      let resultBody = '';
+
+      if (q.type === 'qcm' || q.type === 'tf' || q.type === 'poll') {
+        const labels = q.type === 'tf' ? ['Vrai', 'Faux'] : (q.choices || []);
+        const counts = labels.map((_, i) => Object.values(hostAnswers).filter(a => Number(a.value) === i).length);
+        const maxC = Math.max(1, ...counts);
+        const colors = ['bg-red-500', 'bg-blue-500', 'bg-amber-500', 'bg-emerald-500'];
+        resultBody = `
+          <div class="grid grid-cols-${labels.length} gap-4 items-end h-56 glass rounded-3xl p-6 w-full max-w-3xl mx-auto">
+            ${labels.map((lbl, i) => {
+              const isCorr = q.type !== 'poll' && (q.correctIndices || []).includes(i);
+              const h = Math.max(12, Math.round((counts[i] / maxC) * 100));
+              return `
+                <div class="flex flex-col items-center justify-end h-full gap-2">
+                  <span class="font-black text-lg">${counts[i]}</span>
+                  <div style="height:${h}%" class="w-full ${colors[i%4]} rounded-t-xl ${isCorr ? 'ring-4 ring-white' : 'opacity-65'} transition-all"></div>
+                  <span class="text-xs font-bold text-center truncate w-full">${isCorr ? '✅ ' : ''}${escapeHTML(lbl)}</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      } else if (q.type === 'pin') {
+        const tx = q.targetX ?? 50, ty = q.targetY ?? 50, rad = q.radius ?? 10;
+        const pinsHTML = Object.values(hostAnswers).map(a => {
+          const p = hostPlayers[a.playerId];
+          return `<div style="left:${a.value.x}%; top:${a.value.y}%;" class="absolute -translate-x-1/2 -translate-y-full flex flex-col items-center pointer-events-none">
+            <span class="px-1.5 py-0.5 rounded bg-slate-900/90 text-[10px] font-bold whitespace-nowrap">${escapeHTML(p?.name||'')}</span>
+            <span class="text-xl leading-none">📍</span>
+          </div>`;
+        }).join('');
+        resultBody = `
+          <div class="flex justify-center">
+            <div class="relative inline-block rounded-2xl overflow-hidden border-2 border-white/20 bg-slate-900">
+              <img src="${escapeHTML(q.mediaUrl)}" class="w-full max-w-[420px] max-h-[420px] object-contain block" />
+              <div style="left:${tx}%; top:${ty}%; width:${rad*2}%; aspect-ratio:1/1;" class="absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-4 border-emerald-400 bg-emerald-400/25"></div>
+              ${pinsHTML}
+            </div>
+          </div>
+        `;
+      } else if (q.type === 'puzzle') {
+        const exactCount = Object.values(hostAnswers).filter(a => (a.value||[]).every((v, i) => v === i)).length;
+        const pct = Object.keys(hostAnswers).length ? Math.round((exactCount / Object.keys(hostAnswers).length) * 100) : 0;
+        resultBody = `
+          <div class="glass rounded-3xl p-6 max-w-xl mx-auto w-full space-y-2.5">
+            <p class="text-center text-sm font-bold text-emerald-300 mb-3">${pct}% des joueurs ont trouvé l'ordre exact !</p>
+            ${(q.items||[]).map((txt, i) => `<div class="p-3 rounded-xl bg-emerald-500/20 border border-emerald-400/40 font-extrabold flex items-center gap-3"><span class="w-7 h-7 rounded-lg bg-emerald-500 text-slate-950 flex items-center justify-center">${i+1}</span><span>${escapeHTML(txt)}</span></div>`).join('')}
+          </div>
+        `;
+      } else if (q.type === 'drawing' || q.type === 'wordcloud' || q.type === 'open') {
+        resultBody = `<div id="host-live-submissions" class="w-full glass rounded-3xl p-4 flex flex-wrap gap-3 items-center justify-center"></div>`;
+      } else if (q.type === 'short') {
+        resultBody = `<div class="glass rounded-3xl p-8 text-center max-w-xl mx-auto"><p class="text-xs uppercase text-slate-400 font-bold mb-2">Réponse(s) acceptée(s)</p><p class="text-3xl font-black text-emerald-300">${escapeHTML(q.acceptedAnswers)}</p></div>`;
+      } else if (q.type === 'slider') {
+        resultBody = `<div class="glass rounded-3xl p-8 text-center max-w-xl mx-auto"><p class="text-xs uppercase text-slate-400 font-bold mb-2">Valeur exacte</p><p class="text-5xl font-black text-emerald-300">${q.target}</p><p class="text-sm text-slate-300 mt-1">Tolérance : ± ${q.tolerance}</p></div>`;
+      } else if (q.type === 'scale' || q.type === 'nps') {
+        const vals = Object.values(hostAnswers).map(a => Number(a.value));
+        const avg = vals.length ? (vals.reduce((s, v) => s + v, 0) / vals.length).toFixed(1) : '—';
+        resultBody = `<div class="glass rounded-3xl p-8 text-center max-w-xl mx-auto"><p class="text-xs uppercase text-slate-400 font-bold mb-2">Moyenne</p><p class="text-5xl font-black text-cyan-300">${avg}</p></div>`;
+      }
+
+      stage.innerHTML = `
+        <div class="w-full space-y-6 animate-pop text-center">
+          <h2 class="text-2xl sm:text-3xl font-black">${escapeHTML(q.title)}</h2>
+          ${resultBody}
+          <div class="flex justify-center gap-3">
+            <button onclick="showHostLeaderboard()" class="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-purple-600 font-black text-base btn-3d">
+              Classement Top 5 ▶
+            </button>
+          </div>
+        </div>
+      `;
+      if (q.type === 'drawing' || q.type === 'wordcloud' || q.type === 'open') renderHostLiveSubmissions();
+    }
+
+    window.showHostLeaderboard = () => {
+      if (hostQIdx >= hostQuiz.questions.length - 1) {
+        showHostPodium();
+        return;
+      }
+      hostPhase = 'leaderboard';
+      const top5 = Object.values(hostPlayers).sort((a, b) => b.score - a.score).slice(0, 5);
+      document.getElementById('host-stage').innerHTML = `
+        <div class="w-full max-w-2xl space-y-5 animate-pop">
+          <h2 class="text-3xl font-black text-center">🏆 Classement Top 5</h2>
+          <div class="space-y-2.5">
+            ${top5.map((p, i) => `
+              <div class="glass rounded-2xl p-4 flex items-center justify-between ${i===0 ? 'border-amber-400/60 bg-amber-500/10' : ''}">
+                <div class="flex items-center gap-3">
+                  <span class="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center font-black">${i+1}</span>
+                  <span class="text-2xl">${p.avatar}</span>
+                  <span class="font-extrabold text-lg">${escapeHTML(p.name)}</span>
+                  ${p.streak >= 2 ? `<span class="text-xs px-2 py-0.5 rounded-full bg-orange-500/20 text-orange-300 font-bold">🔥 ${p.streak}</span>` : ''}
+                </div>
+                <span class="font-black text-xl text-fuchsia-300">${p.score} pts</span>
+              </div>
+            `).join('') || '<p class="text-center text-slate-400">Aucun joueur.</p>'}
+          </div>
+          <div class="text-center pt-2">
+            <button onclick="nextHostQuestion()" class="px-8 py-3.5 rounded-2xl bg-white text-slate-950 font-black text-base btn-3d">Question suivante ▶</button>
+          </div>
+        </div>
+      `;
+    };
+
+    window.nextHostQuestion = () => {
+      hostQIdx++;
+      if (hostQIdx >= hostQuiz.questions.length) showHostPodium();
+      else launchHostQuestion();
+    };
+
+    function showHostPodium() {
+      hostPhase = 'podium';
+      playSFX('podium');
+      launchConfetti();
+      const ranked = Object.values(hostPlayers).sort((a, b) => b.score - a.score);
+      broadcastToPlayers({ type: 'game_over', leaderboard: ranked.map(p => ({ id: p.id, name: p.name, score: p.score })) });
+
+      const p1 = ranked[0], p2 = ranked[1], p3 = ranked[2];
+      document.getElementById('host-stage').innerHTML = `
+        <div class="w-full max-w-3xl text-center space-y-8 animate-pop">
+          <h2 class="text-4xl sm:text-5xl font-black bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-400 bg-clip-text text-transparent">🏆 Podium Final 🏆</h2>
+          <div class="flex items-end justify-center gap-4 pt-6">
+            ${p2 ? `<div class="w-1/3 glass rounded-t-3xl p-4 h-44 flex flex-col justify-between border-slate-300/40"><div class="text-4xl">${p2.avatar}</div><div><div class="font-black text-lg truncate">${escapeHTML(p2.name)}</div><div class="text-sm text-slate-300 font-bold">${p2.score} pts</div></div><div class="text-2xl font-black text-slate-300">🥈 2e</div></div>` : ''}
+            ${p1 ? `<div class="w-1/3 glass rounded-t-3xl p-4 h-60 flex flex-col justify-between border-amber-400 bg-amber-500/15 shadow-2xl"><div class="text-5xl">${p1.avatar}</div><div><div class="font-black text-xl truncate">${escapeHTML(p1.name)}</div><div class="text-base text-amber-300 font-black">${p1.score} pts</div></div><div class="text-3xl font-black text-amber-300">🥇 1er</div></div>` : ''}
+            ${p3 ? `<div class="w-1/3 glass rounded-t-3xl p-4 h-36 flex flex-col justify-between border-amber-700/50"><div class="text-3xl">${p3.avatar}</div><div><div class="font-black text-base truncate">${escapeHTML(p3.name)}</div><div class="text-xs text-slate-300 font-bold">${p3.score} pts</div></div><div class="text-xl font-black text-amber-500">🥉 3e</div></div>` : ''}
+          </div>
+          <div class="flex flex-wrap justify-center gap-3">
+            <button onclick="exportResultsCSV()" class="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-extrabold text-sm btn-3d">📥 Exporter les résultats (.csv)</button>
+            <button onclick="quitHostToDashboard()" class="px-6 py-3 rounded-xl glass-light hover:bg-white/20 font-bold text-sm">Retour à Mes Quiz</button>
+          </div>
+        </div>
+      `;
+    }
+
+    window.exportResultsCSV = () => {
+      const ranked = Object.values(hostPlayers).sort((a, b) => b.score - a.score);
+      let csv = '\uFEFFRang;Pseudo;Score\n';
+      ranked.forEach((p, i) => { csv += `${i+1};"${p.name.replace(/"/g, '""')}";${p.score}\n`; });
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `resultats_${(hostQuiz?.title || 'mouahoot').replace(/[^a-z0-9]/gi, '_')}.csv`;
+      a.click();
+    };
+
+    window.confirmQuitHost = () => {
+      showConfirmModal('Quitter la partie en cours ?', 'La salle sera fermée pour tous les joueurs connectés.', quitHostToDashboard);
+    };
+
+    window.quitHostToDashboard = () => {
+      if (hostTimer) clearInterval(hostTimer);
+      stopBgMusic();
+      if (hostPeer) { try { hostPeer.destroy(); } catch(e){} hostPeer = null; }
+      hostQuiz = null;
+      openCreatorDashboard();
+    };
+
+    // ==================== PLAYER LIVE ENGINE (MOBILE) ====================
+    const AVATARS = ['🦊', '🐼', '🦁', '🐸', '🐙', '🦄', '🤖', '👽', '🦖', '🐝', '🦉', '🚀'];
+    const RANDOM_NAMES = ['SuperRenard', 'TurboPanda', 'QuizNinja', 'ÉclairBleu', 'MaîtreHiboux', 'FuséeCosmique', 'TigreMalin', 'GénieExpress'];
+
+    window.goToPlayerJoin = (prefillPin = '') => {
+      playerPin = prefillPin || document.getElementById('home-pin-input').value.trim();
+      showView('view-player');
+      document.getElementById('player-header').classList.add('hidden');
+      renderPlayerJoinForm();
+    };
+
+    function renderPlayerJoinForm() {
+      const stage = document.getElementById('player-stage');
+      stage.innerHTML = `
+        <div class="glass rounded-3xl p-6 space-y-5 animate-pop">
+          <div class="text-center">
+            <button onclick="showView('view-home')" class="text-xs text-slate-400 hover:text-white mb-2 inline-block">← Accueil</button>
+            <h2 class="text-2xl font-black">Rejoindre MouaHoot!</h2>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-300 mb-1">Code PIN (6 chiffres)</label>
+            <input id="p-pin" type="text" inputmode="numeric" maxlength="6" value="${escapeHTML(playerPin)}" placeholder="123456"
+              class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-white/15 text-center text-2xl font-black tracking-widest" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-300 mb-1">Votre pseudo</label>
+            <div class="flex gap-2">
+              <input id="p-name" type="text" maxlength="18" placeholder="Ex: Alex"
+                class="flex-1 px-4 py-3 rounded-xl bg-slate-900 border border-white/15 font-bold" />
+              <button onclick="pickRandomPseudo()" class="px-3.5 rounded-xl glass-light hover:bg-white/15 text-lg" title="Pseudo aléatoire">🎲</button>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-300 mb-2">Votre avatar</label>
+            <div class="grid grid-cols-6 gap-2">
+              ${AVATARS.map(av => `<button onclick="selectPlayerAvatar('${av}', this)" class="p-avatar-btn text-2xl p-2 rounded-xl glass-light ${av===playerProfile.avatar ? 'ring-2 ring-fuchsia-400 bg-fuchsia-500/20' : ''}">${av}</button>`).join('')}
+            </div>
+          </div>
+          <button id="p-join-btn" onclick="connectPlayerToHost()" class="w-full py-4 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 font-black text-lg btn-3d">
+            Entrer dans la partie ▶
+          </button>
+        </div>
+      `;
+    }
+
+    window.pickRandomPseudo = () => {
+      document.getElementById('p-name').value = RANDOM_NAMES[Math.floor(Math.random() * RANDOM_NAMES.length)];
+    };
+
+    window.selectPlayerAvatar = (av, btn) => {
+      playerProfile.avatar = av;
+      document.querySelectorAll('.p-avatar-btn').forEach(b => b.classList.remove('ring-2', 'ring-fuchsia-400', 'bg-fuchsia-500/20'));
+      btn.classList.add('ring-2', 'ring-fuchsia-400', 'bg-fuchsia-500/20');
+    };
+
+    window.connectPlayerToHost = () => {
+      const pin = document.getElementById('p-pin').value.trim();
+      const name = document.getElementById('p-name').value.trim();
+      if (pin.length < 4 || !name) { showToast('Entrez un code PIN et un pseudo.', 'warn'); return; }
+      playerPin = pin;
+      playerProfile.name = name;
+      playerProfile.id = sessionStorage.getItem('mh_pid_' + pin) || ('p_' + Math.random().toString(36).slice(2, 10));
+      sessionStorage.setItem('mh_pid_' + pin, playerProfile.id);
+
+      const btn = document.getElementById('p-join-btn');
+      btn.disabled = true; btn.textContent = 'Connexion...';
+
+      if (playerPeer) { try { playerPeer.destroy(); } catch(e){} }
+      playerPeer = new Peer();
+      playerPeer.on('open', () => {
+        playerConn = playerPeer.connect('mouahoot-' + pin);
+        playerConn.on('open', () => {
+          playerConn.send({ type: 'join', playerId: playerProfile.id, name: playerProfile.name, avatar: playerProfile.avatar });
+        });
+        playerConn.on('data', handlePlayerMessage);
+        playerConn.on('close', () => showToast('Connexion à l\'hôte interrompue.', 'warn'));
+      });
+      playerPeer.on('error', () => {
+        showToast('Impossible de trouver la salle ' + pin, 'error');
+        btn.disabled = false; btn.textContent = 'Entrer dans la partie ▶';
+      });
+    };
+
+    function handlePlayerMessage(msg) {
+      if (msg.type === 'joined') {
+        playerJokers = msg.player.jokers || { fifty: 0, x2: 0, shield: 0 };
+        document.getElementById('player-header').classList.remove('hidden');
+        document.getElementById('player-header').classList.add('flex');
+        document.getElementById('player-hdr-avatar').textContent = playerProfile.avatar;
+        document.getElementById('player-hdr-name').textContent = playerProfile.name;
+        document.getElementById('player-hdr-score').textContent = (msg.player.score || 0) + ' pts';
+        document.getElementById('player-stage').innerHTML = `
+          <div class="glass rounded-3xl p-8 text-center space-y-3 animate-pop">
+            <div class="text-6xl">${playerProfile.avatar}</div>
+            <h3 class="text-2xl font-black text-emerald-300">Vous êtes dans la partie !</h3>
+            <p class="text-sm text-slate-300">Regardez votre pseudo sur l'écran principal...</p>
+          </div>
+        `;
+      }
+      else if (msg.type === 'kicked') {
+        showToast('Vous avez été expulsé de la salle.', 'error');
+        showView('view-home');
+      }
+      else if (msg.type === 'question') {
+        playerCurrentQ = msg;
+        playerHasAnswered = false;
+        playerJokers = msg.jokers || playerJokers;
+        playerActiveJokers = { x2: false, shield: false, hiddenChoices: [] };
+        playerPinPos = null;
+        playerPuzzleOrder = msg.puzzleItems || [];
+        renderPlayerQuestion(msg);
+      }
+      else if (msg.type === 'joker_applied') {
+        playerJokers = msg.jokers;
+        if (msg.joker === 'fifty') {
+          playerActiveJokers.hiddenChoices = msg.hiddenChoices || [];
+          showToast('Joker 50/50 activé ! 2 mauvaises réponses cachées.', 'success');
+          renderPlayerQuestion(playerCurrentQ);
+        } else if (msg.joker === 'x2') {
+          playerActiveJokers.x2 = true;
+          showToast('Joker Points x2 activé pour cette question !', 'success');
+          renderPlayerQuestion(playerCurrentQ);
+        } else if (msg.joker === 'shield') {
+          playerActiveJokers.shield = true;
+          showToast('Bouclier 🛡️ activé !', 'success');
+          renderPlayerQuestion(playerCurrentQ);
+        }
+      }
+      else if (msg.type === 'buzzer_locked') {
+        const isMe = msg.winnerId === playerProfile.id;
+        document.getElementById('player-stage').innerHTML = `
+          <div class="glass rounded-3xl p-8 text-center space-y-3 animate-pop ${isMe ? 'border-emerald-400 bg-emerald-500/20' : ''}">
+            <div class="text-6xl">${msg.winnerAvatar}</div>
+            <h3 class="text-2xl font-black">${isMe ? 'VOUS AVEZ BUZZÉ !' : escapeHTML(msg.winnerName) + ' a buzzé !'}</h3>
+            <p class="text-sm text-slate-300">${isMe ? 'Donnez votre réponse à l\'oral !' : 'Buzzer verrouillé...'}</p>
+          </div>
+        `;
+      }
+      else if (msg.type === 'buzzer_unlocked') {
+        playerHasAnswered = false;
+        renderPlayerQuestion(playerCurrentQ);
+      }
+      else if (msg.type === 'feedback') {
+        document.getElementById('player-hdr-score').textContent = msg.score + ' pts';
+        const stEl = document.getElementById('player-hdr-streak');
+        if (msg.streak >= 2) { stEl.textContent = '🔥 ' + msg.streak; stEl.classList.remove('hidden'); }
+        else stEl.classList.add('hidden');
+        document.getElementById('player-stage').innerHTML = `
+          <div class="rounded-3xl p-8 text-center space-y-3 animate-pop ${msg.correct ? 'bg-emerald-600' : 'bg-red-600'}">
+            <div class="text-6xl">${msg.correct ? '🎉' : '😢'}</div>
+            <h3 class="text-3xl font-black">${msg.correct ? 'Bonne réponse !' : 'Mauvaise réponse'}</h3>
+            <div class="text-2xl font-black">${msg.delta > 0 ? '+' + msg.delta : msg.delta} pts</div>
+            ${msg.rank ? `<p class="text-sm font-bold opacity-90">Vous êtes actuellement ${msg.rank}e</p>` : ''}
+          </div>
+        `;
+      }
+      else if (msg.type === 'game_over') {
+        const idx = (msg.leaderboard || []).findIndex(x => x.id === playerProfile.id);
+        const me = msg.leaderboard[idx];
+        document.getElementById('player-stage').innerHTML = `
+          <div class="glass rounded-3xl p-8 text-center space-y-4 animate-pop">
+            <div class="text-6xl">🏆</div>
+            <h3 class="text-3xl font-black">Partie terminée !</h3>
+            <p class="text-xl font-extrabold text-amber-300">${idx >= 0 ? `Vous terminez ${idx + 1}e` : ''}</p>
+            <p class="text-2xl font-black text-fuchsia-300">${me ? me.score : 0} pts</p>
+            <button onclick="showView('view-home')" class="px-6 py-3 rounded-xl glass-light font-bold text-sm">Retour à l'accueil</button>
+          </div>
+        `;
+      }
+    }
+
+    function renderPlayerJokersBar(q) {
+      if (!q.jokersEnabled || ['slide', 'poll', 'scale', 'nps', 'wordcloud', 'open'].includes(q.qType)) return '';
+      const can5050 = q.qType === 'qcm' && (q.choices||[]).length === 4 && playerJokers.fifty > 0 && !playerActiveJokers.hiddenChoices.length;
+      const canX2 = playerJokers.x2 > 0 && !playerActiveJokers.x2;
+      const canShield = playerJokers.shield > 0 && !playerActiveJokers.shield;
+      if (!playerJokers.fifty && !playerJokers.x2 && !playerJokers.shield && !playerActiveJokers.x2 && !playerActiveJokers.shield) return '';
+      return `
+        <div class="flex items-center justify-center gap-2 mb-3">
+          ${q.qType === 'qcm' && (q.choices||[]).length === 4 ? `
+            <button onclick="activatePlayerJoker('fifty')" ${!can5050 ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-200 text-xs font-extrabold btn-3d">
+              50/50 <span class="ml-1 px-1.5 rounded-full bg-amber-500 text-slate-950">${playerJokers.fifty}</span>
+            </button>` : ''}
+          <button onclick="activatePlayerJoker('x2')" ${!canX2 ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl ${playerActiveJokers.x2 ? 'bg-fuchsia-500 text-white' : 'bg-fuchsia-500/20 border border-fuchsia-400/50 text-fuchsia-200'} text-xs font-extrabold btn-3d">
+            ${playerActiveJokers.x2 ? 'x2 ACTIF' : 'Pts x2'} <span class="ml-1 px-1.5 rounded-full bg-fuchsia-400 text-slate-950">${playerJokers.x2}</span>
+          </button>
+          <button onclick="activatePlayerJoker('shield')" ${!canShield ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl ${playerActiveJokers.shield ? 'bg-cyan-500 text-slate-950' : 'bg-cyan-500/20 border border-cyan-400/50 text-cyan-200'} text-xs font-extrabold btn-3d">
+            ${playerActiveJokers.shield ? '🛡️ ACTIF' : '🛡️ Bouclier'} <span class="ml-1 px-1.5 rounded-full bg-cyan-400 text-slate-950">${playerJokers.shield}</span>
+          </button>
+        </div>
+      `;
+    }
+
+    window.activatePlayerJoker = (joker) => {
+      if (playerHasAnswered || !playerConn?.open) return;
+      playerConn.send({ type: 'use_joker', playerId: playerProfile.id, joker });
+    };
+
+    function renderPlayerQuestion(q) {
+      const stage = document.getElementById('player-stage');
+      const titleHTML = q.title ? `<h3 class="text-center font-extrabold text-base mb-3">${escapeHTML(q.title)}</h3>` : '';
+      const jokersHTML = renderPlayerJokersBar(q);
+      const colors = ['kahoot-red', 'kahoot-blue', 'kahoot-yellow', 'kahoot-green'];
+      const shapes = ['▲', '◆', '●', '■'];
+
+      if (q.qType === 'slide') {
+        stage.innerHTML = `<div class="glass rounded-3xl p-8 text-center"><div class="text-5xl mb-3">👀</div><p class="font-extrabold text-lg">Regardez l'écran principal</p></div>`;
+        return;
+      }
+
+      if (q.qType === 'qcm' || q.qType === 'poll') {
+        stage.innerHTML = `${titleHTML}${jokersHTML}<div class="grid grid-cols-2 gap-3 flex-1">
+          ${(q.choices||[]).map((c, i) => {
+            const hidden = playerActiveJokers.hiddenChoices.includes(i);
+            return `<button onclick="sendPlayerAnswer(${i})" ${hidden ? 'disabled' : ''} class="${colors[i]} rounded-2xl p-4 flex flex-col items-center justify-center gap-2 font-black text-white min-h-[110px] btn-3d ${hidden ? 'opacity-15' : ''}">
+              <span class="text-3xl">${shapes[i]}</span>
+              ${q.title ? `<span class="text-xs font-bold leading-tight">${escapeHTML(c)}</span>` : ''}
+            </button>`;
+          }).join('')}
+        </div>`;
+      } else if (q.qType === 'tf') {
+        stage.innerHTML = `${titleHTML}${jokersHTML}<div class="grid grid-cols-2 gap-3">
+          <button onclick="sendPlayerAnswer(0)" class="kahoot-blue rounded-2xl p-8 font-black text-2xl btn-3d">VRAI</button>
+          <button onclick="sendPlayerAnswer(1)" class="kahoot-red rounded-2xl p-8 font-black text-2xl btn-3d">FAUX</button>
+        </div>`;
+      } else if (q.qType === 'short' || q.qType === 'wordcloud' || q.qType === 'open') {
+        stage.innerHTML = `${titleHTML}${jokersHTML}<div class="glass rounded-3xl p-5 space-y-3">
+          <input id="p-text-ans" type="text" placeholder="Tapez votre réponse..." class="w-full px-4 py-3.5 rounded-xl bg-slate-900 border border-white/20 font-bold text-base" />
+          <button onclick="sendPlayerAnswer(document.getElementById('p-text-ans').value)" class="w-full py-3.5 rounded-xl bg-fuchsia-600 font-black btn-3d">Envoyer ▶</button>
+        </div>`;
+      } else if (q.qType === 'slider') {
+        const mid = Math.round(((q.min??0) + (q.max??100)) / 2);
+        stage.innerHTML = `${titleHTML}${jokersHTML}<div class="glass rounded-3xl p-6 space-y-5 text-center">
+          <div id="p-slider-val" class="text-5xl font-black text-cyan-300">${mid}</div>
+          <input id="p-slider-inp" type="range" min="${q.min??0}" max="${q.max??100}" value="${mid}" class="w-full accent-cyan-400 h-3" oninput="document.getElementById('p-slider-val').textContent=this.value" />
+          <button onclick="sendPlayerAnswer(Number(document.getElementById('p-slider-inp').value))" class="w-full py-3.5 rounded-xl bg-cyan-500 text-slate-950 font-black btn-3d">Valider</button>
+        </div>`;
+      } else if (q.qType === 'scale' || q.qType === 'nps') {
+        const min = q.qType === 'nps' ? 0 : 1, max = q.qType === 'nps' ? 10 : 5;
+        let btns = '';
+        for (let n = min; n <= max; n++) btns += `<button onclick="sendPlayerAnswer(${n})" class="p-3 rounded-xl glass-light hover:bg-fuchsia-600 font-black text-lg btn-3d">${n}</button>`;
+        stage.innerHTML = `${titleHTML}<div class="grid ${q.qType==='nps' ? 'grid-cols-4' : 'grid-cols-5'} gap-2">${btns}</div>`;
+      } else if (q.qType === 'buzzer') {
+        stage.innerHTML = `${titleHTML}${jokersHTML}<div class="flex items-center justify-center py-6">
+          <button onclick="sendPlayerAnswer('BUZZ')" class="w-56 h-56 rounded-full bg-gradient-to-b from-red-500 to-red-700 border-8 border-red-300/40 font-black text-4xl text-white shadow-2xl buzz-pulse btn-3d">BUZZ !</button>
+        </div>`;
+      } else if (q.qType === 'puzzle') {
+        renderPlayerPuzzleUI(titleHTML + jokersHTML);
+      } else if (q.qType === 'pin') {
+        stage.innerHTML = `${titleHTML}${jokersHTML}
+          <div class="space-y-3 w-full">
+            <p class="text-xs text-center text-cyan-300 font-bold">Touchez l'image pour placer votre pin's :</p>
+            <div class="flex justify-center">
+              <div id="p-pin-box" class="relative inline-block w-full max-w-[360px] rounded-2xl overflow-hidden border-2 border-white/20 bg-slate-900 cursor-crosshair" onclick="placePlayerPin(event)">
+                <img src="${escapeHTML(q.mediaUrl)}" alt="Carte" class="w-full h-auto max-h-[360px] object-contain block pointer-events-none select-none" />
+                <div id="p-pin-marker" class="hidden absolute -translate-x-1/2 -translate-y-full text-3xl pointer-events-none drop-shadow-lg">📍</div>
+              </div>
+            </div>
+            <button id="p-pin-send" type="button" disabled onclick="submitPlayerPin()" class="w-full py-4 rounded-2xl bg-emerald-500 text-slate-950 font-black text-base btn-3d">Valider ma position ✓</button>
+          </div>
+        `;
+      } else if (q.qType === 'drawing') {
+        stage.innerHTML = `${titleHTML}${jokersHTML}
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between gap-2 glass-light p-2 rounded-xl">
+              <div class="flex gap-1.5">
+                ${['#0f172a', '#ef4444', '#2563eb', '#16a34a', '#eab308'].map((col, i) => `<button onclick="setDrawColor('${col}')" style="background:${col}" class="w-7 h-7 rounded-full border-2 border-white"></button>`).join('')}
+              </div>
+              <div class="flex gap-1.5">
+                <button onclick="setDrawSize(4)" class="px-2 py-1 rounded-lg glass-light text-xs font-bold">Fin</button>
+                <button onclick="setDrawSize(10)" class="px-2 py-1 rounded-lg glass-light text-xs font-bold">Gros</button>
+                <button onclick="setDrawColor('#ffffff')" class="px-2 py-1 rounded-lg glass-light text-xs font-bold">Gomme</button>
+                <button onclick="clearDrawCanvas()" class="px-2 py-1 rounded-lg bg-red-500/30 text-xs font-bold">Effacer</button>
+              </div>
+            </div>
+            <canvas id="p-draw-canvas" class="w-full h-64 bg-white rounded-2xl touch-none-canvas shadow-lg"></canvas>
+            <button onclick="sendPlayerDrawing()" class="w-full py-3.5 rounded-xl bg-cyan-500 text-slate-950 font-black btn-3d">Envoyer mon dessin ▶</button>
+          </div>
+        `;
+        initPlayerDrawingCanvas();
+      }
+    }
+
+    function renderPlayerPuzzleUI(headerHTML) {
+      const colors = ['kahoot-red', 'kahoot-blue', 'kahoot-yellow', 'kahoot-green'];
+      document.getElementById('player-stage').innerHTML = `${headerHTML}
+        <div class="space-y-2.5 w-full pb-4">
+          ${playerPuzzleOrder.map((item, idx) => `
+            <div class="${colors[item.origIdx % 4]} rounded-xl p-3 flex items-center justify-between gap-2 shadow-lg">
+              <span class="font-extrabold text-sm leading-snug">${idx + 1}. ${escapeHTML(item.text)}</span>
+              <div class="flex gap-1.5 shrink-0">
+                <button type="button" onclick="movePlayerPuzzle(${idx}, -1)" ${idx===0?'disabled':''} class="w-10 h-10 rounded-lg bg-black/30 font-black text-base active:scale-95">▲</button>
+                <button type="button" onclick="movePlayerPuzzle(${idx}, 1)" ${idx===playerPuzzleOrder.length-1?'disabled':''} class="w-10 h-10 rounded-lg bg-black/30 font-black text-base active:scale-95">▼</button>
+              </div>
+            </div>
+          `).join('')}
+          <button type="button" onclick="submitPlayerPuzzle()" class="w-full py-4 mt-3 rounded-2xl bg-white text-slate-950 font-black text-base shadow-xl btn-3d">Valider l'ordre ✓</button>
+        </div>
+      `;
+    }
+
+    window.submitPlayerPuzzle = () => {
+      if (!playerPuzzleOrder || !playerPuzzleOrder.length) return;
+      sendPlayerAnswer(playerPuzzleOrder.map(x => x.origIdx));
+    };
+
+    window.submitPlayerPin = () => {
+      if (!playerPinPos) return;
+      sendPlayerAnswer({ x: playerPinPos.x, y: playerPinPos.y });
+    };
+
+    window.movePlayerPuzzle = (idx, dir) => {
+      const t = idx + dir;
+      if (t < 0 || t >= playerPuzzleOrder.length) return;
+      [playerPuzzleOrder[idx], playerPuzzleOrder[t]] = [playerPuzzleOrder[t], playerPuzzleOrder[idx]];
+      const titleHTML = playerCurrentQ.title ? `<h3 class="text-center font-extrabold text-base mb-3">${escapeHTML(playerCurrentQ.title)}</h3>` : '';
+      renderPlayerPuzzleUI(titleHTML + renderPlayerJokersBar(playerCurrentQ));
+    };
+
+    window.placePlayerPin = (e) => {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const x = Math.round(((e.clientX - rect.left) / rect.width) * 100);
+      const y = Math.round(((e.clientY - rect.top) / rect.height) * 100);
+      playerPinPos = { x: Math.max(0, Math.min(100, x)), y: Math.max(0, Math.min(100, y)) };
+      const marker = document.getElementById('p-pin-marker');
+      marker.style.left = playerPinPos.x + '%';
+      marker.style.top = playerPinPos.y + '%';
+      marker.classList.remove('hidden');
+      document.getElementById('p-pin-send').disabled = false;
+    };
+
+    // Drawing Canvas Logic
+    let drawColor = '#0f172a', drawSize = 4, isDrawing = false, drawCtx = null;
+    window.setDrawColor = (c) => { drawColor = c; };
+    window.setDrawSize = (s) => { drawSize = s; };
+    window.clearDrawCanvas = () => {
+      const c = document.getElementById('p-draw-canvas');
+      if (!c || !drawCtx) return;
+      drawCtx.fillStyle = '#ffffff';
+      drawCtx.fillRect(0, 0, c.width, c.height);
+    };
+
+    function initPlayerDrawingCanvas() {
+      const c = document.getElementById('p-draw-canvas');
+      if (!c) return;
+      c.width = c.offsetWidth || 320;
+      c.height = c.offsetHeight || 256;
+      drawCtx = c.getContext('2d');
+      drawCtx.fillStyle = '#ffffff';
+      drawCtx.fillRect(0, 0, c.width, c.height);
+      drawCtx.lineCap = 'round';
+      drawCtx.lineJoin = 'round';
+
+      const getPos = (e) => {
+        const rect = c.getBoundingClientRect();
+        const pt = e.touches ? e.touches[0] : e;
+        return { x: (pt.clientX - rect.left) * (c.width / rect.width), y: (pt.clientY - rect.top) * (c.height / rect.height) };
+      };
+      const start = (e) => { e.preventDefault(); isDrawing = true; const p = getPos(e); drawCtx.beginPath(); drawCtx.moveTo(p.x, p.y); };
+      const move = (e) => { if (!isDrawing) return; e.preventDefault(); const p = getPos(e); drawCtx.strokeStyle = drawColor; drawCtx.lineWidth = drawSize; drawCtx.lineTo(p.x, p.y); drawCtx.stroke(); };
+      const end = () => { isDrawing = false; };
+
+      c.addEventListener('mousedown', start); c.addEventListener('mousemove', move); window.addEventListener('mouseup', end);
+      c.addEventListener('touchstart', start, { passive: false }); c.addEventListener('touchmove', move, { passive: false }); c.addEventListener('touchend', end);
+    }
+
+    window.sendPlayerDrawing = () => {
+      const c = document.getElementById('p-draw-canvas');
+      if (!c) return;
+      const dataUrl = c.toDataURL('image/jpeg', 0.65);
+      sendPlayerAnswer(dataUrl);
+    };
+
+    window.sendPlayerAnswer = (val) => {
+      if (playerHasAnswered || !playerConn?.open) return;
+      playerHasAnswered = true;
+      playerConn.send({ type: 'answer', playerId: playerProfile.id, value: val });
+      if (playerCurrentQ?.qType !== 'buzzer') {
+        document.getElementById('player-stage').innerHTML = `
+          <div class="glass rounded-3xl p-8 text-center space-y-3 animate-pop">
+            <div class="text-5xl animate-bounce">⏳</div>
+            <h3 class="text-2xl font-black">Réponse envoyée !</h3>
+            <p class="text-sm text-slate-300">En attente des autres joueurs...</p>
+          </div>
+        `;
+      }
+    };
+
+    // ==================== CONFETTI ANIMATION ====================
+    function launchConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      canvas.classList.remove('hidden');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const ctx = canvas.getContext('2d');
+      const pieces = Array.from({ length: 120 }, () => ({
+        x: Math.random() * canvas.width, y: Math.random() * -canvas.height,
+        w: 8 + Math.random() * 6, h: 4 + Math.random() * 6,
+        c: ['#f43f5e', '#3b82f6', '#eab308', '#10b981', '#d946ef'][Math.floor(Math.random() * 5)],
+        vy: 2 + Math.random() * 4, vx: (Math.random() - 0.5) * 2
+      }));
+      let frames = 0;
+      function tick() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        pieces.forEach(p => {
+          p.y += p.vy; p.x += p.vx;
+          ctx.fillStyle = p.c;
+          ctx.fillRect(p.x, p.y, p.w, p.h);
+        });
+        if (++frames < 220) requestAnimationFrame(tick);
+        else canvas.classList.add('hidden');
+      }
+      tick();
+    }
+
+    // ==================== URL PIN AUTO-DETECT ====================
+    window.addEventListener('DOMContentLoaded', () => {
+      const params = new URLSearchParams(window.location.search);
+      const urlPin = params.get('pin');
+      if (urlPin) goToPlayerJoin(urlPin);
+    });
+  </script>
+</body>
+</html>
