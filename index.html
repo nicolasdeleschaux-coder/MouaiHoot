@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>MouaHoot! v4.0 — Quiz Interactif Temps Réel</title>
+  <title>MouaHoot! v4.1 — Quiz Interactif Temps Réel</title>
 
   <!-- Tailwind CSS & Google Fonts (Inter) -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -81,6 +81,9 @@
 
   <!-- Confetti Canvas -->
   <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-[80] hidden"></canvas>
+
+  <!-- Hidden YouTube Ambient Music Container (Host) -->
+  <div id="host-yt-ambient-container" class="fixed -left-[9999px] -top-[9999px] w-1 h-1 overflow-hidden pointer-events-none"></div>
 
   <!-- ==================== VIEW 1: HOME SCREEN ==================== -->
   <section id="view-home" class="min-h-screen flex flex-col items-center justify-between p-4 sm:p-8">
@@ -186,7 +189,10 @@
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <button onclick="createDemoQuiz()" class="px-4 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-bold text-sm">
-          ✨ + Quiz démo complet
+          ✨ + Quiz démo complet (14 modes)
+        </button>
+        <button onclick="openCsvModal()" class="px-4 py-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-bold text-sm">
+          📊 Import / Export CSV
         </button>
         <label class="px-4 py-2.5 rounded-xl glass-light hover:bg-white/10 font-bold text-sm cursor-pointer">
           📥 Importer .json
@@ -209,7 +215,7 @@
     <div id="dashboard-empty" class="hidden text-center py-16 glass rounded-3xl p-8 max-w-lg mx-auto">
       <div class="text-5xl mb-4">📭</div>
       <h3 class="text-xl font-extrabold mb-2">Aucun quiz pour le moment</h3>
-      <p class="text-slate-400 text-sm mb-6">Créez votre premier quiz ou générez le quiz démo complet pour tester tous les modes (Dessin, Pin's, Puzzle, Buzzer, Jokers).</p>
+      <p class="text-slate-400 text-sm mb-6">Créez votre premier quiz ou générez le quiz démo complet pour tester tous les modes (QCM, Dessin, Pin's, Puzzle, Buzzer, Sondages, Jokers).</p>
       <div class="flex justify-center gap-3">
         <button onclick="createDemoQuiz()" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm">✨ + Quiz démo complet</button>
         <button onclick="createNewQuiz()" class="px-4 py-2.5 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-500 font-extrabold text-sm">+ Nouveau Quiz</button>
@@ -231,7 +237,9 @@
         <span id="studio-save-status" class="text-xs text-emerald-400 font-semibold hidden sm:inline">☁️ Sauvegardé</span>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <button onclick="openRulesModal()" class="px-3.5 py-2 rounded-xl glass-light hover:bg-white/15 font-bold text-sm">⚙️ Règles & Jokers</button>
+        <button onclick="openTestQuestionModal()" class="px-3.5 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/40 text-cyan-200 font-bold text-sm">🧪 Tester</button>
+        <button onclick="openCsvModal(true)" class="px-3.5 py-2 rounded-xl glass-light hover:bg-white/15 font-bold text-sm">📊 CSV</button>
+        <button onclick="openRulesModal()" class="px-3.5 py-2 rounded-xl glass-light hover:bg-white/15 font-bold text-sm">⚙️ Règles & Musique</button>
         <button onclick="saveCurrentQuizToCloud(true)" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-sm btn-3d">💾 Enregistrer</button>
         <button onclick="launchFromStudio()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-fuchsia-600 to-purple-600 hover:brightness-110 font-extrabold text-sm btn-3d">Lancer ▶</button>
       </div>
@@ -260,6 +268,73 @@
     </div>
   </section>
 
+  <!-- ==================== MODAL: CSV IMPORT / EXPORT ==================== -->
+  <div id="csv-modal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="glass rounded-3xl max-w-xl w-full p-6 shadow-2xl animate-pop space-y-5">
+      <div class="flex items-center justify-between">
+        <h3 class="text-xl font-black">📊 Import / Export CSV (Excel)</h3>
+        <button onclick="closeCsvModal()" class="w-8 h-8 rounded-full glass-light hover:bg-white/20 font-bold">✕</button>
+      </div>
+
+      <p class="text-xs text-slate-300 leading-relaxed">
+        Créez ou modifiez vos questions facilement dans <strong>Excel, LibreOffice ou Google Sheets</strong> (séparateur point-virgule <code>;</code>), puis importez le fichier <code>.csv</code> ici.
+      </p>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <!-- Exporter / Modèle -->
+        <div class="glass-light rounded-2xl p-4 flex flex-col justify-between gap-3">
+          <div>
+            <div class="text-2xl mb-1">📤</div>
+            <h4 class="font-extrabold text-sm">Exporter / Modèle</h4>
+            <p class="text-[11px] text-slate-400 mt-1">Téléchargez un modèle prêt à remplir ou exportez votre quiz actuel en CSV.</p>
+          </div>
+          <div class="space-y-2">
+            <button onclick="downloadCsvTemplate()" class="w-full py-2 rounded-xl bg-slate-700 hover:bg-slate-600 font-bold text-xs">📄 Télécharger modèle CSV</button>
+            <button id="csv-export-current-btn" onclick="exportEditingQuizCSV()" class="hidden w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-xs">📤 Exporter ce quiz (.csv)</button>
+          </div>
+        </div>
+
+        <!-- Importer -->
+        <div class="glass-light rounded-2xl p-4 flex flex-col justify-between gap-3 border border-emerald-400/30">
+          <div>
+            <div class="text-2xl mb-1">📥</div>
+            <h4 class="font-extrabold text-sm">Importer un fichier CSV</h4>
+            <p class="text-[11px] text-slate-400 mt-1">Importe automatiquement toutes les lignes comme un nouveau quiz dans votre Cloud.</p>
+          </div>
+          <label class="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-black text-xs text-center cursor-pointer btn-3d block">
+            Choisir un fichier .csv
+            <input type="file" accept=".csv,text/csv" class="hidden" onchange="importQuizFromCSV(event)" />
+          </label>
+        </div>
+      </div>
+
+      <div class="glass-light rounded-xl p-3 text-[11px] text-slate-300 space-y-1">
+        <div class="font-bold text-fuchsia-300">Colonnes reconnues :</div>
+        <code class="block text-[10px] text-slate-200 break-all">type;titre;chrono;pointsMult;choix1;choix2;choix3;choix4;bonnesReponses;reponsesAcceptees;min;max;cible;marge;mediaType;mediaUrl</code>
+        <p class="text-slate-400">Types : <code>qcm, tf, short, slider, puzzle, pin, buzzer, drawing, poll, scale, nps, wordcloud, open, slide</code>. Pour <code>bonnesReponses</code> : numéros 1 à 4 séparés par virgule (ex: <code>1</code> ou <code>1,3</code>).</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: TEST QUESTION (STUDIO PREVIEW) ==================== -->
+  <div id="test-q-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="glass rounded-3xl max-w-md w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl animate-pop border-2 border-cyan-400/40">
+      <div class="px-5 py-3.5 bg-slate-900/90 flex items-center justify-between border-b border-white/10">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">📱</span>
+          <span class="font-extrabold text-sm text-cyan-300">Test Joueur (Simulation)</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="renderTestQuestionBody()" class="px-2.5 py-1 rounded-lg glass-light hover:bg-white/20 text-xs font-bold">🔄 Réinitialiser</button>
+          <button onclick="closeTestQuestionModal()" class="w-8 h-8 rounded-full glass-light hover:bg-white/20 font-bold">✕</button>
+        </div>
+      </div>
+      <div id="test-q-body" class="p-4 overflow-y-auto flex-1 space-y-3">
+        <!-- Rendered dynamically -->
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== MODAL: ADD QUESTION (CATEGORIZED) ==================== -->
   <div id="add-q-modal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
     <div class="glass rounded-3xl max-w-3xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl animate-pop">
@@ -276,16 +351,16 @@
             <button onclick="addQuestionOfType('tf')" class="p-3 rounded-xl glass-light hover:bg-fuchsia-500/20 text-left transition"><div class="text-xl mb-1">✅</div><div class="font-bold text-sm">Vrai / Faux</div><div class="text-[11px] text-slate-400">2 choix rapides</div></button>
             <button onclick="addQuestionOfType('short')" class="p-3 rounded-xl glass-light hover:bg-fuchsia-500/20 text-left transition"><div class="text-xl mb-1">⌨️</div><div class="font-bold text-sm">Réponse courte</div><div class="text-[11px] text-slate-400">Texte libre tolérant</div></button>
             <button onclick="addQuestionOfType('slider')" class="p-3 rounded-xl glass-light hover:bg-fuchsia-500/20 text-left transition"><div class="text-xl mb-1">🎚️</div><div class="font-bold text-sm">Curseur</div><div class="text-[11px] text-slate-400">Estimer un nombre</div></button>
-            <button onclick="addQuestionOfType('puzzle')" class="p-3 rounded-xl bg-fuchsia-500/15 border border-fuchsia-400/40 hover:bg-fuchsia-500/30 text-left transition"><div class="text-xl mb-1">🧩</div><div class="font-bold text-sm">Puzzle <span class="text-[10px] bg-fuchsia-500 px-1.5 rounded text-white">NEW</span></div><div class="text-[11px] text-slate-300">Ordonner 4 éléments</div></button>
-            <button onclick="addQuestionOfType('pin')" class="p-3 rounded-xl bg-fuchsia-500/15 border border-fuchsia-400/40 hover:bg-fuchsia-500/30 text-left transition"><div class="text-xl mb-1">📍</div><div class="font-bold text-sm">Place le pin's <span class="text-[10px] bg-fuchsia-500 px-1.5 rounded text-white">NEW</span></div><div class="text-[11px] text-slate-300">Pointer sur une image</div></button>
-            <button onclick="addQuestionOfType('buzzer')" class="p-3 rounded-xl bg-red-500/15 border border-red-400/40 hover:bg-red-500/30 text-left transition"><div class="text-xl mb-1">🚨</div><div class="font-bold text-sm">Mode Buzzer <span class="text-[10px] bg-red-500 px-1.5 rounded text-white">NEW</span></div><div class="text-[11px] text-slate-300">Rapidité / Blind Test</div></button>
+            <button onclick="addQuestionOfType('puzzle')" class="p-3 rounded-xl bg-fuchsia-500/15 border border-fuchsia-400/40 hover:bg-fuchsia-500/30 text-left transition"><div class="text-xl mb-1">🧩</div><div class="font-bold text-sm">Puzzle</div><div class="text-[11px] text-slate-300">Ordonner 4 éléments</div></button>
+            <button onclick="addQuestionOfType('pin')" class="p-3 rounded-xl bg-fuchsia-500/15 border border-fuchsia-400/40 hover:bg-fuchsia-500/30 text-left transition"><div class="text-xl mb-1">📍</div><div class="font-bold text-sm">Place le pin's</div><div class="text-[11px] text-slate-300">Pointer sur une image</div></button>
+            <button onclick="addQuestionOfType('buzzer')" class="p-3 rounded-xl bg-red-500/15 border border-red-400/40 hover:bg-red-500/30 text-left transition"><div class="text-xl mb-1">🚨</div><div class="font-bold text-sm">Mode Buzzer</div><div class="text-[11px] text-slate-300">Rapidité / Blind Test</div></button>
           </div>
         </div>
 
         <div>
           <h4 class="text-xs font-extrabold uppercase tracking-wider text-cyan-300 mb-2">🎨 Créatif & Sondages</h4>
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-            <button onclick="addQuestionOfType('drawing')" class="p-3 rounded-xl bg-cyan-500/15 border border-cyan-400/40 hover:bg-cyan-500/30 text-left transition"><div class="text-xl mb-1">✏️</div><div class="font-bold text-sm">Dessin <span class="text-[10px] bg-cyan-500 px-1.5 rounded text-slate-950">NEW</span></div><div class="text-[11px] text-slate-300">Ardoise tactile mobile</div></button>
+            <button onclick="addQuestionOfType('drawing')" class="p-3 rounded-xl bg-cyan-500/15 border border-cyan-400/40 hover:bg-cyan-500/30 text-left transition"><div class="text-xl mb-1">✏️</div><div class="font-bold text-sm">Dessin</div><div class="text-[11px] text-slate-300">Ardoise tactile mobile</div></button>
             <button onclick="addQuestionOfType('poll')" class="p-3 rounded-xl glass-light hover:bg-cyan-500/20 text-left transition"><div class="text-xl mb-1">📊</div><div class="font-bold text-sm">Sondage</div><div class="text-[11px] text-slate-400">Vote sans points</div></button>
             <button onclick="addQuestionOfType('scale')" class="p-3 rounded-xl glass-light hover:bg-cyan-500/20 text-left transition"><div class="text-xl mb-1">⭐</div><div class="font-bold text-sm">Échelle 1–5</div><div class="text-[11px] text-slate-400">Note & moyenne</div></button>
             <button onclick="addQuestionOfType('nps')" class="p-3 rounded-xl glass-light hover:bg-cyan-500/20 text-left transition"><div class="text-xl mb-1">📈</div><div class="font-bold text-sm">Échelle NPS®</div><div class="text-[11px] text-slate-400">Score 0 à 10</div></button>
@@ -304,15 +379,23 @@
     </div>
   </div>
 
-  <!-- ==================== MODAL: RULES, SCORING & JOKERS ==================== -->
+  <!-- ==================== MODAL: RULES, SCORING, MUSIC & JOKERS ==================== -->
   <div id="rules-modal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
     <div class="glass rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl animate-pop">
       <div class="flex items-center justify-between mb-4">
-        <h3 class="text-xl font-black">⚙️ Règles, Score & Jokers</h3>
+        <h3 class="text-xl font-black">⚙️ Règles, Musique & Jokers</h3>
         <button onclick="closeRulesModal()" class="w-8 h-8 rounded-full glass-light hover:bg-white/20 font-bold">✕</button>
       </div>
 
       <div class="space-y-6 text-sm">
+        <!-- Ambient YouTube Music -->
+        <div class="glass-light rounded-2xl p-4 space-y-2.5 border border-fuchsia-400/30">
+          <h4 class="font-extrabold text-fuchsia-300 uppercase text-xs tracking-wider">🎵 Musique d'ambiance (YouTube en boucle)</h4>
+          <p class="text-xs text-slate-300">Collez un lien YouTube pour diffuser votre propre musique d'ambiance en boucle pendant toute la partie (se coupe automatiquement sur les questions ayant déjà un audio/vidéo).</p>
+          <input id="rule-ambient-yt" type="text" placeholder="Ex: https://www.youtube.com/watch?v=..."
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-white/15 text-xs focus:border-fuchsia-400 focus:outline-none" />
+        </div>
+
         <!-- Scoring Mode -->
         <div class="glass-light rounded-2xl p-4 space-y-3">
           <h4 class="font-extrabold text-fuchsia-300 uppercase text-xs tracking-wider">⚡ Calcul des points & rapidité</h4>
@@ -432,7 +515,7 @@
       </div>
       <div class="flex items-center gap-2">
         <button id="host-mute-btn" onclick="toggleHostMute()" class="px-3 py-1.5 rounded-xl glass-light hover:bg-white/15 text-sm font-bold" title="Couper/Activer le son">🔊 Son</button>
-        <button onclick="openRulesModal()" id="host-lobby-rules-btn" class="px-3 py-1.5 rounded-xl glass-light hover:bg-white/15 text-sm font-bold">⚙️ Règles & Jokers</button>
+        <button onclick="openRulesModal()" id="host-lobby-rules-btn" class="px-3 py-1.5 rounded-xl glass-light hover:bg-white/15 text-sm font-bold">⚙️ Règles & Musique</button>
         <button onclick="confirmQuitHost()" class="px-3 py-1.5 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-red-200 text-sm font-bold">Quitter</button>
       </div>
     </header>
@@ -481,27 +564,22 @@
     import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // ==================== VERSION & BUILD CONSTANTS ====================
-    const APP_VERSION = "v4.0";
-    const APP_BUILD_DATE = "07/12/2026 à 20:22";
+    const APP_VERSION = "v4.1";
+    const APP_BUILD_DATE = "07/12/2026 à 20:47";
     document.getElementById("app-version-badge").textContent = `MouaHoot! ${APP_VERSION} • Code du ${APP_BUILD_DATE}`;
 
     // Carte de France vectorielle intégrée (SVG Data URI - 100% autonome, sans nom de ville)
     const FRANCE_MAP_SVG = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500">
         <rect width="500" height="500" fill="#bae6fd"/>
-        <!-- Pays limitrophes discrets -->
         <path d="M 275,0 L 500,0 L 500,340 L 405,335 L 395,280 L 420,235 L 405,150 L 330,115 L 285,60 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/>
         <path d="M 0,385 L 145,380 L 290,445 L 280,500 L 0,500 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/>
-        <!-- France métropolitaine -->
         <path d="M 255,58 L 285,60 L 330,115 L 405,150 L 415,190 L 395,220 L 415,245 L 395,285 L 415,330 L 395,365 L 355,390 L 315,385 L 285,435 L 245,425 L 155,405 L 135,380 L 148,325 L 130,275 L 110,230 L 62,195 L 72,162 L 132,162 L 145,130 L 178,132 L 208,118 L 228,82 Z" fill="#fef3c7" stroke="#1e293b" stroke-width="3.5" stroke-linejoin="round"/>
-        <!-- Corse -->
         <path d="M 435,390 L 448,408 L 445,455 L 432,468 L 420,445 L 424,410 Z" fill="#fef3c7" stroke="#1e293b" stroke-width="3" stroke-linejoin="round"/>
-        <!-- Fleuves discrets (Seine, Loire, Garonne, Rhône) -->
         <path d="M 195,125 Q 235,148 255,165 T 315,205" fill="none" stroke="#60a5fa" stroke-width="2.2" stroke-linecap="round" opacity="0.75"/>
         <path d="M 122,228 Q 205,225 265,248 T 308,305" fill="none" stroke="#60a5fa" stroke-width="2.2" stroke-linecap="round" opacity="0.75"/>
         <path d="M 152,328 Q 195,358 235,395" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" opacity="0.75"/>
         <path d="M 380,255 Q 352,300 350,382" fill="none" stroke="#60a5fa" stroke-width="2.2" stroke-linecap="round" opacity="0.75"/>
-        <!-- Libellés mers & boussole -->
         <text x="115" y="95" font-family="sans-serif" font-size="15" font-weight="700" fill="#0369a1" opacity="0.85">Manche</text>
         <text x="20" y="305" font-family="sans-serif" font-size="14" font-weight="700" fill="#0369a1" opacity="0.85">Océan</text>
         <text x="14" y="324" font-family="sans-serif" font-size="14" font-weight="700" fill="#0369a1" opacity="0.85">Atlantique</text>
@@ -546,12 +624,14 @@
     let hostTimer = null;
     let hostTimeLeft = 0;
     let hostQStartTime = 0;
-    let hostPlayers = {}; // peerId -> { id, name, avatar, score, streak, conn, jokers, activeJokers, lastDelta, lastCorrect }
-    let hostAnswers = {}; // peerId -> answer payload
-    let hostHiddenItems = new Set(); // moderated wordcloud/open/drawings
-    let hostAwardedDrawings = new Set(); // peerIds manually awarded on drawing
-    let hostBuzzerWinner = null; // peerId of current buzzer winner
+    let hostPlayers = {};
+    let hostAnswers = {};
+    let hostHiddenItems = new Set();
+    let hostAwardedDrawings = new Set();
+    let hostBuzzerWinner = null;
     let hostMuted = false;
+    let hostPodiumStep = 0; // 0: none, 1: 3rd, 2: 2nd, 3: 1st
+    let hostAmbientYtActiveId = null;
 
     // Live Player State
     let playerPeer = null;
@@ -562,12 +642,22 @@
     let playerHasAnswered = false;
     let playerJokers = { fifty: 0, x2: 0, shield: 0 };
     let playerActiveJokers = { x2: false, shield: false, hiddenChoices: [] };
-    let playerPinPos = null; // {x, y}
-    let playerPuzzleOrder = []; // array of { origIdx, text }
+    let playerPinPos = null;
+    let playerPuzzleOrder = [];
 
-    // ==================== WEB AUDIO API (MUSIC & SFX) ====================
+    // Studio Question Test State
+    let testPinPos = null;
+    let testPuzzleOrder = [];
+
+    // ==================== WEB AUDIO API + YOUTUBE AMBIENT MUSIC ====================
     let audioCtx = null;
     let bgMusicInterval = null;
+
+    function extractYoutubeId(url = '') {
+      if (!url) return null;
+      const m = String(url).match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([A-Za-z0-9_-]{11})/);
+      return m ? m[1] : null;
+    }
 
     function ensureAudioCtx() {
       if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -597,12 +687,40 @@
       else if (kind === 'correct') { playTone(523, 0.12, 'triangle', 0.18); setTimeout(() => playTone(659, 0.12, 'triangle', 0.18), 100); setTimeout(() => playTone(784, 0.25, 'triangle', 0.18), 200); }
       else if (kind === 'wrong') { playTone(260, 0.18, 'sawtooth', 0.15); setTimeout(() => playTone(195, 0.28, 'sawtooth', 0.15), 160); }
       else if (kind === 'podium') { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playTone(f, 0.25, 'triangle', 0.18), i * 130)); }
+      else if (kind === 'reveal') { playTone(440, 0.14, 'triangle', 0.18); setTimeout(() => playTone(587, 0.22, 'triangle', 0.18), 110); }
       else if (kind === 'tick') { playTone(880, 0.05, 'sine', 0.06); }
     }
 
+    function startYoutubeAmbient(ytId) {
+      const container = document.getElementById('host-yt-ambient-container');
+      if (!container || hostMuted || !ytId) return;
+      if (hostAmbientYtActiveId === ytId && container.innerHTML.trim() !== '') return;
+      hostAmbientYtActiveId = ytId;
+      container.innerHTML = `<iframe width="200" height="200" src="https://www.youtube.com/embed/${ytId}?autoplay=1&loop=1&playlist=${ytId}&controls=0" allow="autoplay; encrypted-media"></iframe>`;
+    }
+
+    function stopYoutubeAmbient() {
+      const container = document.getElementById('host-yt-ambient-container');
+      if (container) container.innerHTML = '';
+      hostAmbientYtActiveId = null;
+    }
+
     function startBgMusic(mode = 'lobby') {
-      stopBgMusic();
-      if (hostMuted) return;
+      if (hostMuted) { stopBgMusic(true); return; }
+      const q = hostPhase === 'question' ? hostQuiz?.questions?.[hostQIdx] : null;
+      const qHasSoundMedia = q && (q.mediaType === 'audio' || q.mediaType === 'youtube') && q.mediaUrl;
+      if (qHasSoundMedia) {
+        stopBgMusic(true);
+        return;
+      }
+      const ytId = extractYoutubeId(hostQuiz?.rules?.ambientYoutubeUrl);
+      if (ytId) {
+        if (bgMusicInterval) { clearInterval(bgMusicInterval); bgMusicInterval = null; }
+        startYoutubeAmbient(ytId);
+        return;
+      }
+      stopYoutubeAmbient();
+      if (bgMusicInterval) { clearInterval(bgMusicInterval); bgMusicInterval = null; }
       const notes = mode === 'lobby' ? [261, 329, 392, 523, 392, 329] : [330, 392, 440, 392, 330, 293];
       let step = 0;
       bgMusicInterval = setInterval(() => {
@@ -611,16 +729,18 @@
       }, mode === 'lobby' ? 420 : 280);
     }
 
-    function stopBgMusic() {
+    function stopBgMusic(alsoStopYoutube = false) {
       if (bgMusicInterval) { clearInterval(bgMusicInterval); bgMusicInterval = null; }
+      if (alsoStopYoutube) stopYoutubeAmbient();
     }
 
     window.toggleHostMute = () => {
       hostMuted = !hostMuted;
       document.getElementById('host-mute-btn').textContent = hostMuted ? '🔇 Muet' : '🔊 Son';
-      if (hostMuted) stopBgMusic();
+      if (hostMuted) stopBgMusic(true);
       else if (hostPhase === 'lobby') startBgMusic('lobby');
       else if (hostPhase === 'question') startBgMusic('question');
+      else if (extractYoutubeId(hostQuiz?.rules?.ambientYoutubeUrl)) startBgMusic('lobby');
     };
 
     // ==================== UI HELPERS (TOAST, MODAL, VIEWS) ====================
@@ -665,10 +785,11 @@
       return String(str).trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     }
 
-    // ==================== DEFAULT RULES & DEMO QUIZ ====================
+    // ==================== DEFAULT RULES & COMPLETE DEMO QUIZ (14 TYPES) ====================
     function defaultRules() {
       return {
-        speedMode: 'standard', // standard | fixed | ultrafast | custom
+        ambientYoutubeUrl: '',
+        speedMode: 'standard',
         basePoints: 1000,
         minPct: 50,
         curve: 'linear',
@@ -690,30 +811,70 @@
     function buildDemoQuiz() {
       return {
         id: 'quiz_' + Date.now(),
-        title: 'Quiz Démo Complet (v4.0)',
+        title: 'Quiz Démo Complet (14 modes — v4.1)',
         updatedAt: Date.now(),
         rules: defaultRules(),
         questions: [
           {
-            id: 'q4', type: 'pin', title: 'Placez votre pin\'s sur Paris !',
+            id: 'q1', type: 'slide', title: 'Bienvenue dans le Quiz Démo MouaHoot! v4.1 🎯',
+            body: 'Ce quiz vous permet de tester les 14 types d\'écrans disponibles : QCM, Vrai/Faux, Réponse courte, Curseur, Puzzle, Place le pin\'s, Buzzer, Dessin, Sondage, Échelles, Nuage de mots et Question ouverte.',
+            timer: 0, pointsMult: 0, mediaType: 'none', mediaUrl: ''
+          },
+          {
+            id: 'q2', type: 'qcm', title: 'Quelle planète est surnommée la « Planète Rouge » ?',
+            choices: ['Vénus', 'Mars', 'Jupiter', 'Mercure'], correctIndices: [1],
+            timer: 20, pointsMult: 1, mediaType: 'none', mediaUrl: ''
+          },
+          {
+            id: 'q3', type: 'tf', title: 'La Grande Muraille de Chine est visible à l\'œil nu depuis la Lune.',
+            correctIndices: [1], timer: 15, pointsMult: 1, mediaType: 'none', mediaUrl: ''
+          },
+          {
+            id: 'q4', type: 'short', title: 'Quelle est la capitale de l\'Italie ?',
+            acceptedAnswers: 'Rome, Roma', timer: 20, pointsMult: 1, mediaType: 'none', mediaUrl: ''
+          },
+          {
+            id: 'q5', type: 'slider', title: 'En quelle année l\'Homme a-t-il marché sur la Lune pour la première fois ?',
+            min: 1950, max: 2000, target: 1969, tolerance: 3, timer: 20, pointsMult: 1, mediaType: 'none', mediaUrl: ''
+          },
+          {
+            id: 'q6', type: 'puzzle', title: 'Remettez ces inventions dans l\'ordre chronologique (du plus ancien au plus récent) :',
+            items: ['L\'imprimerie (1450)', 'La machine à vapeur (1769)', 'L\'ampoule électrique (1879)', 'Internet / Web (1989)'],
+            scoringMode: 'partial', timer: 30, pointsMult: 1, mediaType: 'none', mediaUrl: ''
+          },
+          {
+            id: 'q7', type: 'pin', title: 'Placez votre pin\'s sur Paris !',
             mediaType: 'image', mediaUrl: FRANCE_MAP_SVG,
             targetX: 51, targetY: 33, radius: 10, timer: 25, pointsMult: 1
           },
           {
-            id: 'q5', type: 'buzzer', title: 'BUZZER : Quel film célèbre commence par « Il y a bien longtemps, dans une galaxie lointaine... » ?',
+            id: 'q8', type: 'buzzer', title: 'BUZZER : Quel film célèbre commence par « Il y a bien longtemps, dans une galaxie lointaine... » ?',
             timer: 20, pointsMult: 1, mediaType: 'none', mediaUrl: ''
           },
           {
-            id: 'q6', type: 'drawing', title: 'Dessinez un chat en 30 secondes ! 🐱',
+            id: 'q9', type: 'drawing', title: 'Dessinez un chat en 30 secondes ! 🐱',
             timer: 30, pointsMult: 1, manualValidation: true, mediaType: 'none', mediaUrl: ''
           },
           {
-            id: 'q7', type: 'tf', title: 'La Grande Muraille de Chine est visible à l\'œil nu depuis la Lune.',
-            correctIndices: [1], timer: 15, pointsMult: 1, mediaType: 'none', mediaUrl: ''
+            id: 'q10', type: 'poll', title: 'Quel mode de jeu préférez-vous jusqu\'ici ?',
+            choices: ['QCM classique', 'Puzzle / Pin\'s', 'Buzzer en direct', 'Dessin créatif'],
+            timer: 20, pointsMult: 0, mediaType: 'none', mediaUrl: ''
           },
           {
-            id: 'q8', type: 'wordcloud', title: 'En un mot, comment trouvez-vous MouaHoot! ?',
+            id: 'q11', type: 'scale', title: 'Notez votre niveau d\'amusement de 1 à 5 :',
+            timer: 15, pointsMult: 0, mediaType: 'none', mediaUrl: ''
+          },
+          {
+            id: 'q12', type: 'nps', title: 'Recommanderiez-vous MouaHoot! à vos amis ? (0 à 10)',
+            timer: 15, pointsMult: 0, mediaType: 'none', mediaUrl: ''
+          },
+          {
+            id: 'q13', type: 'wordcloud', title: 'En un mot, comment trouvez-vous MouaHoot! ?',
             timer: 20, pointsMult: 0, mediaType: 'none', mediaUrl: ''
+          },
+          {
+            id: 'q14', type: 'open', title: 'Une idée de thème pour notre prochain quiz ?',
+            timer: 25, pointsMult: 0, mediaType: 'none', mediaUrl: ''
           }
         ]
       };
@@ -833,6 +994,7 @@
             <button onclick="launchQuizById('${q.id}')" class="flex-1 py-2 rounded-xl bg-gradient-to-r from-fuchsia-600 to-purple-600 hover:brightness-110 font-extrabold text-xs btn-3d">Lancer ▶</button>
             <button onclick="editQuizById('${q.id}')" class="px-3 py-2 rounded-xl glass-light hover:bg-white/15 font-bold text-xs">✏️ Éditer</button>
             <button onclick="duplicateQuizById('${q.id}')" class="px-2.5 py-2 rounded-xl glass-light hover:bg-white/15 text-xs" title="Dupliquer">📋</button>
+            <button onclick="exportQuizCSVById('${q.id}')" class="px-2.5 py-2 rounded-xl glass-light hover:bg-white/15 text-xs" title="Exporter .csv">📊</button>
             <button onclick="exportQuizById('${q.id}')" class="px-2.5 py-2 rounded-xl glass-light hover:bg-white/15 text-xs" title="Exporter .json">📤</button>
             <button onclick="deleteQuizById('${q.id}')" class="px-2.5 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/35 text-red-300 text-xs" title="Supprimer">🗑️</button>
           </div>
@@ -866,7 +1028,7 @@
       const demo = buildDemoQuiz();
       try {
         await saveQuizDoc(demo);
-        showToast('Quiz démo complet ajouté à votre bibliothèque Cloud !', 'success');
+        showToast('Quiz démo complet (14 modes) ajouté à votre bibliothèque Cloud !', 'success');
       } catch (e) {
         showToast('Erreur de sauvegarde Cloud.', 'error');
       }
@@ -920,6 +1082,165 @@
           showToast('Quiz importé dans votre Cloud !', 'success');
         } catch (err) {
           showToast('Fichier JSON invalide.', 'error');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    };
+
+    // ==================== CSV IMPORT / EXPORT ENGINE ====================
+    window.openCsvModal = (fromStudio = false) => {
+      const m = document.getElementById('csv-modal');
+      document.getElementById('csv-export-current-btn').classList.toggle('hidden', !fromStudio || !editingQuiz);
+      m.classList.remove('hidden'); m.classList.add('flex');
+    };
+    window.closeCsvModal = () => {
+      const m = document.getElementById('csv-modal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    };
+
+    function csvEscape(val = '') {
+      const s = String(val ?? '').replace(/"/g, '""');
+      return `"${s}"`;
+    }
+
+    function quizToCSVString(quiz) {
+      const header = 'type;titre;chrono;pointsMult;choix1;choix2;choix3;choix4;bonnesReponses;reponsesAcceptees;min;max;cible;marge;mediaType;mediaUrl';
+      const rows = (quiz.questions || []).map(q => {
+        const ch = q.type === 'puzzle' ? (q.items || []) : (q.choices || []);
+        const corr = (q.correctIndices || []).map(i => i + 1).join(',');
+        const accepted = q.type === 'slide' ? (q.body || '') : (q.acceptedAnswers || '');
+        const mediaUrlSafe = (q.mediaUrl && q.mediaUrl.startsWith('data:')) ? '' : (q.mediaUrl || '');
+        return [
+          q.type, q.title || '', q.timer ?? 20, q.pointsMult ?? 1,
+          ch[0] || '', ch[1] || '', ch[2] || '', ch[3] || '',
+          corr, accepted, q.min ?? '', q.max ?? '', q.target ?? '', q.tolerance ?? '',
+          q.mediaType || 'none', mediaUrlSafe
+        ].map(csvEscape).join(';');
+      });
+      return '\uFEFF' + [header, ...rows].join('\n');
+    }
+
+    function downloadCSVFile(content, filename) {
+      const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+    }
+
+    window.downloadCsvTemplate = () => {
+      const sample = {
+        questions: [
+          { type: 'qcm', title: 'Quelle est la capitale de la France ?', timer: 20, pointsMult: 1, choices: ['Lyon', 'Paris', 'Marseille', 'Lille'], correctIndices: [1] },
+          { type: 'tf', title: 'Le soleil est une étoile.', timer: 15, pointsMult: 1, correctIndices: [0] },
+          { type: 'short', title: 'Quel est le symbole chimique de l\'or ?', timer: 20, pointsMult: 1, acceptedAnswers: 'Au, au' },
+          { type: 'slider', title: 'En quelle année a été construite la Tour Eiffel ?', timer: 20, pointsMult: 1, min: 1850, max: 1950, target: 1889, tolerance: 5 },
+          { type: 'puzzle', title: 'Du plus petit au plus grand :', timer: 30, pointsMult: 1, items: ['Fourmi', 'Chat', 'Cheval', 'Éléphant'] }
+        ]
+      };
+      downloadCSVFile(quizToCSVString(sample), 'modele_mouahoot.csv');
+      showToast('Modèle CSV téléchargé !', 'success');
+    };
+
+    window.exportQuizCSVById = (id) => {
+      const q = userQuizzes.find(x => x.id === id);
+      if (!q) return;
+      const fname = (q.title || 'mouahoot-quiz').replace(/[^a-z0-9]/gi, '_').toLowerCase() + '.csv';
+      downloadCSVFile(quizToCSVString(q), fname);
+      showToast('Quiz exporté en CSV !', 'success');
+    };
+
+    window.exportEditingQuizCSV = () => {
+      if (!editingQuiz) return;
+      const fname = (editingQuiz.title || 'mouahoot-quiz').replace(/[^a-z0-9]/gi, '_').toLowerCase() + '.csv';
+      downloadCSVFile(quizToCSVString(editingQuiz), fname);
+      showToast('Quiz exporté en CSV !', 'success');
+    };
+
+    function parseCSVLine(line, sep) {
+      const res = [];
+      let cur = '', inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
+          else inQuotes = !inQuotes;
+        } else if (ch === sep && !inQuotes) {
+          res.push(cur.trim()); cur = '';
+        } else cur += ch;
+      }
+      res.push(cur.trim());
+      return res;
+    }
+
+    window.importQuizFromCSV = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (ev) => {
+        try {
+          const text = String(ev.target.result || '').replace(/^\uFEFF/, '');
+          const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+          if (lines.length < 2) throw new Error('CSV vide');
+          const sep = lines[0].includes(';') ? ';' : ',';
+          const questions = [];
+          const validTypes = ['qcm','tf','short','slider','puzzle','pin','buzzer','drawing','poll','scale','nps','wordcloud','open','slide'];
+
+          for (let i = 1; i < lines.length; i++) {
+            const cols = parseCSVLine(lines[i], sep);
+            const rawType = (cols[0] || 'qcm').toLowerCase().trim();
+            const type = validTypes.includes(rawType) ? rawType : 'qcm';
+            const title = cols[1] || `Question ${i}`;
+            const timer = Number(cols[2]) >= 0 ? Number(cols[2]) : 20;
+            const pointsMult = cols[3] !== '' && !isNaN(Number(cols[3])) ? Number(cols[3]) : 1;
+            const c1 = cols[4] || '', c2 = cols[5] || '', c3 = cols[6] || '', c4 = cols[7] || '';
+            const corrRaw = cols[8] || '1';
+            const accepted = cols[9] || '';
+            const min = cols[10] !== '' ? Number(cols[10]) : 0;
+            const max = cols[11] !== '' ? Number(cols[11]) : 100;
+            const target = cols[12] !== '' ? Number(cols[12]) : 50;
+            const tolerance = cols[13] !== '' ? Number(cols[13]) : 10;
+            const mediaType = cols[14] || 'none';
+            const mediaUrl = cols[15] || '';
+
+            const qObj = { id: 'q_' + Date.now() + '_' + i, type, title, timer, pointsMult, mediaType, mediaUrl };
+            if (type === 'qcm' || type === 'poll') {
+              qObj.choices = [c1, c2, c3, c4].filter((x, idx) => x !== '' || idx < 2);
+              if (type === 'qcm') {
+                qObj.correctIndices = corrRaw.split(',').map(n => Math.max(0, Number(n.trim()) - 1)).filter(n => !isNaN(n));
+                if (!qObj.correctIndices.length) qObj.correctIndices = [0];
+              }
+            } else if (type === 'tf') {
+              qObj.correctIndices = [corrRaw.trim() === '2' || corrRaw.toLowerCase().includes('faux') ? 1 : 0];
+            } else if (type === 'short') {
+              qObj.acceptedAnswers = accepted || c1;
+            } else if (type === 'slider') {
+              Object.assign(qObj, { min, max, target, tolerance });
+            } else if (type === 'puzzle') {
+              qObj.items = [c1 || '1', c2 || '2', c3 || '3', c4 || '4'];
+              qObj.scoringMode = 'partial';
+            } else if (type === 'pin') {
+              if (!qObj.mediaUrl) { qObj.mediaType = 'image'; qObj.mediaUrl = FRANCE_MAP_SVG; }
+              Object.assign(qObj, { targetX: 50, targetY: 50, radius: 10 });
+            } else if (type === 'drawing') {
+              qObj.manualValidation = true;
+            } else if (type === 'slide') {
+              qObj.body = accepted;
+            }
+            questions.push(qObj);
+          }
+
+          if (!questions.length) throw new Error('Aucune question valide');
+          const quizName = file.name.replace(/\.csv$/i, '') || 'Quiz importé CSV';
+          const newQuiz = { id: 'quiz_' + Date.now(), title: quizName, updatedAt: Date.now(), rules: defaultRules(), questions };
+          await saveQuizDoc(newQuiz);
+          closeCsvModal();
+          showToast(`${questions.length} question(s) importée(s) depuis le CSV !`, 'success');
+          openStudioWithQuiz(newQuiz);
+        } catch (err) {
+          console.error(err);
+          showToast('Erreur de lecture du fichier CSV. Utilisez le modèle fourni.', 'error');
         }
       };
       reader.readAsText(file);
@@ -1292,6 +1613,11 @@
             </select>
           </div>
         ` : ''}
+        <div class="pt-4 border-t border-white/10">
+          <button onclick="openTestQuestionModal()" class="w-full py-2.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/40 text-cyan-200 font-extrabold text-xs">
+            🧪 Tester cette question
+          </button>
+        </div>
       `;
     }
 
@@ -1319,7 +1645,156 @@
       markStudioDirty(); renderStudioEditor();
     };
 
-    // ==================== RULES & JOKERS MODAL ====================
+    // ==================== STUDIO QUESTION TESTER ====================
+    window.openTestQuestionModal = () => {
+      if (!editingQuiz || !editingQuiz.questions[selectedQIndex]) return;
+      const m = document.getElementById('test-q-modal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+      renderTestQuestionBody();
+    };
+
+    window.closeTestQuestionModal = () => {
+      const m = document.getElementById('test-q-modal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    };
+
+    window.renderTestQuestionBody = () => {
+      const q = editingQuiz.questions[selectedQIndex];
+      const body = document.getElementById('test-q-body');
+      testPinPos = null;
+      const colors = ['kahoot-red', 'kahoot-blue', 'kahoot-yellow', 'kahoot-green'];
+      const shapes = ['▲', '◆', '●', '■'];
+      const header = `<h4 class="text-center font-black text-base mb-2">${escapeHTML(q.title || 'Sans titre')}</h4>`;
+
+      if (q.type === 'slide') {
+        body.innerHTML = `${header}<div class="glass-light rounded-2xl p-5 text-sm text-slate-200 whitespace-pre-line">${escapeHTML(q.body || '')}</div><p class="text-center text-xs text-slate-400">Sur smartphone : écran passif « Regardez l'écran principal ».</p>`;
+      } else if (q.type === 'qcm' || q.type === 'poll') {
+        body.innerHTML = `${header}<div class="grid grid-cols-2 gap-2.5">${(q.choices||[]).map((c, i) => `
+          <button onclick="evalTestAnswer(${i})" class="${colors[i]} rounded-2xl p-4 flex flex-col items-center justify-center gap-1.5 font-black text-white min-h-[96px] btn-3d">
+            <span class="text-2xl">${shapes[i]}</span><span class="text-xs font-bold">${escapeHTML(c)}</span>
+          </button>`).join('')}</div><div id="test-q-feedback"></div>`;
+      } else if (q.type === 'tf') {
+        body.innerHTML = `${header}<div class="grid grid-cols-2 gap-3">
+          <button onclick="evalTestAnswer(0)" class="kahoot-blue rounded-2xl p-6 font-black text-xl btn-3d">VRAI</button>
+          <button onclick="evalTestAnswer(1)" class="kahoot-red rounded-2xl p-6 font-black text-xl btn-3d">FAUX</button>
+        </div><div id="test-q-feedback"></div>`;
+      } else if (q.type === 'short' || q.type === 'wordcloud' || q.type === 'open') {
+        body.innerHTML = `${header}<div class="space-y-2.5">
+          <input id="test-text-inp" type="text" placeholder="Tapez votre réponse..." class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-white/20 font-bold" />
+          <button onclick="evalTestAnswer(document.getElementById('test-text-inp').value)" class="w-full py-3 rounded-xl bg-fuchsia-600 font-black btn-3d">Valider ▶</button>
+        </div><div id="test-q-feedback"></div>`;
+      } else if (q.type === 'slider') {
+        const mid = Math.round(((q.min??0) + (q.max??100)) / 2);
+        body.innerHTML = `${header}<div class="glass-light rounded-2xl p-5 space-y-4 text-center">
+          <div id="test-slider-val" class="text-4xl font-black text-cyan-300">${mid}</div>
+          <input id="test-slider-inp" type="range" min="${q.min??0}" max="${q.max??100}" value="${mid}" class="w-full accent-cyan-400" oninput="document.getElementById('test-slider-val').textContent=this.value" />
+          <button onclick="evalTestAnswer(Number(document.getElementById('test-slider-inp').value))" class="w-full py-3 rounded-xl bg-cyan-500 text-slate-950 font-black btn-3d">Valider</button>
+        </div><div id="test-q-feedback"></div>`;
+      } else if (q.type === 'scale' || q.type === 'nps') {
+        const min = q.type === 'nps' ? 0 : 1, max = q.type === 'nps' ? 10 : 5;
+        let btns = '';
+        for (let n = min; n <= max; n++) btns += `<button onclick="evalTestAnswer(${n})" class="p-3 rounded-xl glass-light hover:bg-fuchsia-600 font-black btn-3d">${n}</button>`;
+        body.innerHTML = `${header}<div class="grid ${q.type==='nps' ? 'grid-cols-4' : 'grid-cols-5'} gap-2">${btns}</div><div id="test-q-feedback"></div>`;
+      } else if (q.type === 'buzzer') {
+        body.innerHTML = `${header}<div class="flex justify-center py-4">
+          <button onclick="evalTestAnswer('BUZZ')" class="w-44 h-44 rounded-full bg-gradient-to-b from-red-500 to-red-700 border-8 border-red-300/40 font-black text-3xl text-white shadow-2xl buzz-pulse btn-3d">BUZZ !</button>
+        </div><div id="test-q-feedback"></div>`;
+      } else if (q.type === 'puzzle') {
+        testPuzzleOrder = (q.items || []).map((text, origIdx) => ({ origIdx, text })).sort(() => Math.random() - 0.5);
+        renderTestPuzzleUI();
+      } else if (q.type === 'pin') {
+        body.innerHTML = `${header}
+          <div class="space-y-3">
+            <div class="relative inline-block w-full rounded-2xl overflow-hidden border-2 border-white/20 bg-slate-900 cursor-crosshair" onclick="placeTestPin(event)">
+              <img src="${escapeHTML(q.mediaUrl)}" class="w-full max-h-[300px] object-contain block pointer-events-none" />
+              <div id="test-pin-marker" class="hidden absolute -translate-x-1/2 -translate-y-full text-2xl pointer-events-none">📍</div>
+            </div>
+            <button id="test-pin-btn" disabled onclick="evalTestAnswer(testPinPos)" class="w-full py-3 rounded-xl bg-emerald-500 text-slate-950 font-black btn-3d">Valider ma position ✓</button>
+          </div><div id="test-q-feedback"></div>`;
+      } else if (q.type === 'drawing') {
+        body.innerHTML = `${header}
+          <div class="space-y-2">
+            <canvas id="test-draw-canvas" class="w-full h-52 bg-white rounded-2xl touch-none-canvas"></canvas>
+            <button onclick="evalTestAnswer('DRAWING')" class="w-full py-3 rounded-xl bg-cyan-500 text-slate-950 font-black btn-3d">Tester l'envoi du dessin ▶</button>
+          </div><div id="test-q-feedback"></div>`;
+        initCanvasById('test-draw-canvas');
+      }
+    };
+
+    function renderTestPuzzleUI() {
+      const q = editingQuiz.questions[selectedQIndex];
+      const colors = ['kahoot-red', 'kahoot-blue', 'kahoot-yellow', 'kahoot-green'];
+      document.getElementById('test-q-body').innerHTML = `
+        <h4 class="text-center font-black text-base mb-2">${escapeHTML(q.title || '')}</h4>
+        <div class="space-y-2">
+          ${testPuzzleOrder.map((it, idx) => `
+            <div class="${colors[it.origIdx % 4]} rounded-xl p-2.5 flex items-center justify-between gap-2">
+              <span class="font-bold text-xs">${idx + 1}. ${escapeHTML(it.text)}</span>
+              <div class="flex gap-1">
+                <button onclick="moveTestPuzzle(${idx},-1)" ${idx===0?'disabled':''} class="w-8 h-8 rounded-lg bg-black/30 font-black">▲</button>
+                <button onclick="moveTestPuzzle(${idx},1)" ${idx===testPuzzleOrder.length-1?'disabled':''} class="w-8 h-8 rounded-lg bg-black/30 font-black">▼</button>
+              </div>
+            </div>`).join('')}
+          <button onclick="evalTestAnswer(testPuzzleOrder.map(x=>x.origIdx))" class="w-full py-3 rounded-xl bg-white text-slate-950 font-black btn-3d">Valider l'ordre ✓</button>
+        </div>
+        <div id="test-q-feedback"></div>
+      `;
+    }
+
+    window.moveTestPuzzle = (idx, dir) => {
+      const t = idx + dir;
+      if (t < 0 || t >= testPuzzleOrder.length) return;
+      [testPuzzleOrder[idx], testPuzzleOrder[t]] = [testPuzzleOrder[t], testPuzzleOrder[idx]];
+      renderTestPuzzleUI();
+    };
+
+    window.placeTestPin = (e) => {
+      const rect = e.currentTarget.getBoundingClientRect();
+      testPinPos = {
+        x: Math.max(0, Math.min(100, Math.round(((e.clientX - rect.left) / rect.width) * 100))),
+        y: Math.max(0, Math.min(100, Math.round(((e.clientY - rect.top) / rect.height) * 100)))
+      };
+      const mk = document.getElementById('test-pin-marker');
+      mk.style.left = testPinPos.x + '%'; mk.style.top = testPinPos.y + '%';
+      mk.classList.remove('hidden');
+      document.getElementById('test-pin-btn').disabled = false;
+    };
+
+    window.evalTestAnswer = (val) => {
+      const q = editingQuiz.questions[selectedQIndex];
+      const fb = document.getElementById('test-q-feedback');
+      let ok = false, detail = '';
+
+      if (q.type === 'qcm' || q.type === 'tf') {
+        ok = (q.correctIndices || []).includes(Number(val));
+        detail = ok ? 'Bonne réponse !' : 'Mauvaise réponse.';
+      } else if (q.type === 'short') {
+        const acc = String(q.acceptedAnswers || '').split(',').map(normalizeText).filter(Boolean);
+        ok = acc.includes(normalizeText(val));
+        detail = ok ? 'Réponse acceptée !' : `Non acceptée (attendu : ${q.acceptedAnswers})`;
+      } else if (q.type === 'slider') {
+        const diff = Math.abs(Number(val) - Number(q.target));
+        ok = diff <= Number(q.tolerance || 0);
+        detail = ok ? `Dans la marge ! (Cible : ${q.target}, ±${q.tolerance})` : `Hors marge (Cible : ${q.target}, écart : ${diff})`;
+      } else if (q.type === 'puzzle') {
+        let right = 0; (val || []).forEach((origIdx, pos) => { if (origIdx === pos) right++; });
+        ok = q.scoringMode === 'exact' ? right === 4 : right > 0;
+        detail = `${right} / 4 éléments bien placés !`;
+      } else if (q.type === 'pin') {
+        const dx = (val?.x ?? -100) - (q.targetX ?? 50), dy = (val?.y ?? -100) - (q.targetY ?? 50);
+        const dist = Math.round(Math.sqrt(dx * dx + dy * dy));
+        ok = dist <= (q.radius ?? 10);
+        detail = ok ? `En plein dans la cible ! (distance ${dist}%)` : `En dehors du rayon de ${q.radius ?? 10}% (distance ${dist}%)`;
+      } else if (q.type === 'buzzer') {
+        ok = true; detail = '🚨 Buzzer déclenché ! (Validation manuelle côté Hôte)';
+      } else {
+        ok = true; detail = `Réponse enregistrée : ${val === 'DRAWING' ? 'Dessin prêt à être envoyé' : escapeHTML(String(val))}`;
+      }
+
+      fb.innerHTML = `<div class="mt-3 p-3.5 rounded-2xl text-center font-extrabold text-sm animate-pop ${ok ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'}">${ok ? '✅ ' : '❌ '}${detail}</div>`;
+    };
+
+    // ==================== RULES, MUSIC & JOKERS MODAL ====================
     function getActiveRulesTarget() { return hostQuiz || editingQuiz; }
 
     window.openRulesModal = () => {
@@ -1328,6 +1803,7 @@
       const r = { ...defaultRules(), ...(target.rules || {}) };
       r.jokers = { ...defaultRules().jokers, ...(r.jokers || {}) };
 
+      document.getElementById('rule-ambient-yt').value = r.ambientYoutubeUrl || '';
       document.getElementById('rule-speed-mode').value = r.speedMode;
       document.getElementById('rule-base-points').value = r.basePoints;
       document.getElementById('rule-min-pct').value = r.minPct;
@@ -1372,6 +1848,7 @@
       const target = getActiveRulesTarget();
       if (!target) return;
       target.rules = {
+        ambientYoutubeUrl: document.getElementById('rule-ambient-yt').value.trim(),
         speedMode: document.getElementById('rule-speed-mode').value,
         basePoints: Number(document.getElementById('rule-base-points').value) || 1000,
         minPct: Number(document.getElementById('rule-min-pct').value) || 50,
@@ -1390,8 +1867,9 @@
         }
       };
       if (editingQuiz && !hostQuiz) markStudioDirty();
+      if (hostQuiz && hostPhase === 'lobby') startBgMusic('lobby');
       closeRulesModal();
-      showToast('Règles & Jokers mis à jour !', 'success');
+      showToast('Règles, Musique & Jokers mis à jour !', 'success');
     };
 
     // ==================== HOST LIVE ENGINE (PEERJS) ====================
@@ -1402,6 +1880,7 @@
       hostAnswers = {};
       hostPhase = 'lobby';
       hostQIdx = 0;
+      hostPodiumStep = 0;
       hostPin = String(Math.floor(100000 + Math.random() * 900000));
 
       document.getElementById('host-top-pin').textContent = hostPin;
@@ -1421,7 +1900,7 @@
       hostPeer.on('connection', (conn) => {
         conn.on('data', (msg) => handleHostMessage(conn, msg));
         conn.on('close', () => {
-          // Keep player score in memory for reconnection
+          // Score conservé en mémoire pour permettre la reconnexion
         });
       });
 
@@ -1451,12 +1930,25 @@
 
     function handleHostMessage(conn, msg) {
       if (msg.type === 'join') {
-        const pid = msg.playerId || conn.peer;
-        if (hostPlayers[pid]) {
-          // Reconnection!
-          hostPlayers[pid].conn = conn;
-          hostPlayers[pid].name = msg.name || hostPlayers[pid].name;
-          hostPlayers[pid].avatar = msg.avatar || hostPlayers[pid].avatar;
+        let pid = msg.playerId || conn.peer;
+        let existing = hostPlayers[pid];
+        let reconnected = false;
+
+        // Reconnexion par pseudo si le joueur a changé d'onglet/navigateur
+        if (!existing && msg.name) {
+          const normName = normalizeText(msg.name);
+          const match = Object.values(hostPlayers).find(p => normalizeText(p.name) === normName);
+          if (match) {
+            existing = match;
+            pid = match.id;
+          }
+        }
+
+        if (existing) {
+          reconnected = true;
+          existing.conn = conn;
+          if (msg.avatar) existing.avatar = msg.avatar;
+          showToast(`${existing.name} s'est reconnecté (${existing.score} pts conservés) !`, 'info');
         } else {
           hostPlayers[pid] = {
             id: pid, name: msg.name || 'Joueur', avatar: msg.avatar || '🦊',
@@ -1466,9 +1958,15 @@
             lastDelta: 0, lastCorrect: false
           };
         }
-        conn.send({ type: 'joined', player: { id: pid, score: hostPlayers[pid].score, streak: hostPlayers[pid].streak, jokers: hostPlayers[pid].jokers }, phase: hostPhase });
+
+        const p = hostPlayers[pid];
+        conn.send({
+          type: 'joined', reconnected,
+          player: { id: p.id, name: p.name, avatar: p.avatar, score: p.score, streak: p.streak, jokers: p.jokers },
+          phase: hostPhase
+        });
         if (hostPhase === 'lobby') renderHostLobbyPlayers();
-        else if (hostPhase === 'question') sendCurrentQuestionToPlayer(hostPlayers[pid]);
+        else if (hostPhase === 'question' && !hostAnswers[p.id]) sendCurrentQuestionToPlayer(p);
       }
       else if (msg.type === 'use_joker') {
         const p = hostPlayers[msg.playerId];
@@ -1495,9 +1993,8 @@
         if (!p) return;
         const q = hostQuiz.questions[hostQIdx];
 
-        // Buzzer special handling
         if (q.type === 'buzzer') {
-          if (hostBuzzerWinner) return; // already locked
+          if (hostBuzzerWinner) return;
           hostBuzzerWinner = p.id;
           playSFX('buzz');
           broadcastToPlayers({ type: 'buzzer_locked', winnerName: p.name, winnerAvatar: p.avatar, winnerId: p.id });
@@ -1509,11 +2006,9 @@
         hostAnswers[p.id] = { value: msg.value, timeMs: Date.now() - hostQStartTime, playerId: p.id };
         updateHostAnswerCounter();
 
-        // Live updates for wordcloud / open / drawing
         if (q.type === 'wordcloud' || q.type === 'open' || q.type === 'drawing') {
           renderHostLiveSubmissions();
         }
-        // Auto-finish if everyone answered (except buzzer)
         const totalP = Object.keys(hostPlayers).length;
         if (totalP > 0 && Object.keys(hostAnswers).length >= totalP && q.type !== 'drawing') {
           finishCurrentQuestion();
@@ -1600,9 +2095,7 @@
       document.getElementById('host-q-progress').textContent = `Écran ${hostQIdx + 1} / ${hostQuiz.questions.length}`;
       startBgMusic('question');
 
-      // Send to all players
       Object.values(hostPlayers).forEach(p => sendCurrentQuestionToPlayer(p));
-
       renderHostQuestionStage(q);
 
       if (hostTimer) clearInterval(hostTimer);
@@ -1639,8 +2132,8 @@
       if (q.mediaType === 'image') return `<img src="${escapeHTML(q.mediaUrl)}" class="max-h-56 rounded-2xl mx-auto shadow-lg object-contain" />`;
       if (q.mediaType === 'audio') return `<audio src="${escapeHTML(q.mediaUrl)}" controls autoplay class="mx-auto"></audio>`;
       if (q.mediaType === 'youtube') {
-        const match = q.mediaUrl.match(/(?:v=|youtu\.be\/)([^&?/]+)/);
-        if (match) return `<iframe class="w-full max-w-lg aspect-video rounded-2xl mx-auto" src="https://www.youtube.com/embed/${match[1]}?autoplay=1" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
+        const ytId = extractYoutubeId(q.mediaUrl);
+        if (ytId) return `<iframe class="w-full max-w-lg aspect-video rounded-2xl mx-auto" src="https://www.youtube.com/embed/${ytId}?autoplay=1" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
       }
       return '';
     }
@@ -1824,7 +2317,6 @@
       const ratio = Math.max(0, Math.min(1, 1 - (timeMs / (totalSec * 1000))));
       if (r.speedMode === 'standard') return 0.5 + 0.5 * ratio;
       if (r.speedMode === 'ultrafast') return Math.pow(ratio, 2);
-      // custom
       const minF = (r.minPct ?? 50) / 100;
       const curved = r.curve === 'exp' ? Math.pow(ratio, 2) : ratio;
       return minF + (1 - minF) * curved;
@@ -1832,7 +2324,7 @@
 
     window.finishCurrentQuestion = () => {
       if (hostTimer) { clearInterval(hostTimer); hostTimer = null; }
-      stopBgMusic();
+      stopBgMusic(false); // garde la musique YouTube en boucle si active
       const q = hostQuiz.questions[hostQIdx];
 
       if (q.type === 'slide') {
@@ -1845,14 +2337,13 @@
       const base = (r.basePoints || 1000) * (q.pointsMult ?? 1);
       let firstAwarded = false;
 
-      // Sort answers by speed to award firstBonus fairly
       const sortedAns = Object.values(hostAnswers).sort((a, b) => a.timeMs - b.timeMs);
 
       if (q.type !== 'buzzer' && q.type !== 'drawing') {
         sortedAns.forEach(ans => {
           const p = hostPlayers[ans.playerId];
           if (!p) return;
-          let correctness = 0; // 0 to 1
+          let correctness = 0;
 
           if (q.type === 'qcm' || q.type === 'tf') {
             if ((q.correctIndices || []).includes(Number(ans.value))) correctness = 1;
@@ -1897,7 +2388,6 @@
           }
         });
 
-        // Notify players of their feedback
         const ranked = Object.values(hostPlayers).sort((a, b) => b.score - a.score);
         ranked.forEach((p, idx) => {
           if (p.conn?.open) {
@@ -1978,7 +2468,7 @@
           ${resultBody}
           <div class="flex justify-center gap-3">
             <button onclick="showHostLeaderboard()" class="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-purple-600 font-black text-base btn-3d">
-              Classement Top 5 ▶
+              ${hostQIdx >= hostQuiz.questions.length - 1 ? 'Podium Final 🏆' : 'Classement Top 5 ▶'}
             </button>
           </div>
         </div>
@@ -2022,25 +2512,72 @@
       else launchHostQuestion();
     };
 
+    // ==================== STEP-BY-STEP PODIUM REVEAL ====================
     function showHostPodium() {
       hostPhase = 'podium';
-      playSFX('podium');
-      launchConfetti();
+      hostPodiumStep = 0;
       const ranked = Object.values(hostPlayers).sort((a, b) => b.score - a.score);
       broadcastToPlayers({ type: 'game_over', leaderboard: ranked.map(p => ({ id: p.id, name: p.name, score: p.score })) });
+      renderHostPodiumStep();
+    }
 
+    window.revealNextPodiumPlace = () => {
+      const ranked = Object.values(hostPlayers).sort((a, b) => b.score - a.score);
+      if (hostPodiumStep === 0 && !ranked[2]) hostPodiumStep = 1;
+      if (hostPodiumStep === 1 && !ranked[1]) hostPodiumStep = 2;
+      hostPodiumStep++;
+      if (hostPodiumStep >= 3) {
+        playSFX('podium');
+        launchConfetti();
+      } else {
+        playSFX('reveal');
+      }
+      renderHostPodiumStep();
+    };
+
+    function renderHostPodiumStep() {
+      const ranked = Object.values(hostPlayers).sort((a, b) => b.score - a.score);
       const p1 = ranked[0], p2 = ranked[1], p3 = ranked[2];
+      const show3 = p3 && hostPodiumStep >= 1;
+      const show2 = p2 && hostPodiumStep >= 2;
+      const show1 = p1 && hostPodiumStep >= 3;
+
+      let nextBtnLabel = '';
+      if (hostPodiumStep < 3 && p1) {
+        if (hostPodiumStep === 0 && p3) nextBtnLabel = 'Révéler la 3e place 🥉';
+        else if (hostPodiumStep < 2 && p2) nextBtnLabel = 'Révéler la 2e place 🥈';
+        else nextBtnLabel = 'Révéler le Grand Gagnant 🥇';
+      }
+
       document.getElementById('host-stage').innerHTML = `
         <div class="w-full max-w-3xl text-center space-y-8 animate-pop">
           <h2 class="text-4xl sm:text-5xl font-black bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-400 bg-clip-text text-transparent">🏆 Podium Final 🏆</h2>
-          <div class="flex items-end justify-center gap-4 pt-6">
-            ${p2 ? `<div class="w-1/3 glass rounded-t-3xl p-4 h-44 flex flex-col justify-between border-slate-300/40"><div class="text-4xl">${p2.avatar}</div><div><div class="font-black text-lg truncate">${escapeHTML(p2.name)}</div><div class="text-sm text-slate-300 font-bold">${p2.score} pts</div></div><div class="text-2xl font-black text-slate-300">🥈 2e</div></div>` : ''}
-            ${p1 ? `<div class="w-1/3 glass rounded-t-3xl p-4 h-60 flex flex-col justify-between border-amber-400 bg-amber-500/15 shadow-2xl"><div class="text-5xl">${p1.avatar}</div><div><div class="font-black text-xl truncate">${escapeHTML(p1.name)}</div><div class="text-base text-amber-300 font-black">${p1.score} pts</div></div><div class="text-3xl font-black text-amber-300">🥇 1er</div></div>` : ''}
-            ${p3 ? `<div class="w-1/3 glass rounded-t-3xl p-4 h-36 flex flex-col justify-between border-amber-700/50"><div class="text-3xl">${p3.avatar}</div><div><div class="font-black text-base truncate">${escapeHTML(p3.name)}</div><div class="text-xs text-slate-300 font-bold">${p3.score} pts</div></div><div class="text-xl font-black text-amber-500">🥉 3e</div></div>` : ''}
+          <div class="flex items-end justify-center gap-4 pt-6 min-h-[260px]">
+            ${p2 ? `
+              <div class="w-1/3 glass rounded-t-3xl p-4 h-44 flex flex-col justify-between border-slate-300/40 transition-all duration-500 ${show2 ? 'opacity-100 translate-y-0 animate-pop' : 'opacity-15 translate-y-4'}">
+                <div class="text-4xl">${show2 ? p2.avatar : '❓'}</div>
+                <div><div class="font-black text-lg truncate">${show2 ? escapeHTML(p2.name) : '...'}</div><div class="text-sm text-slate-300 font-bold">${show2 ? p2.score + ' pts' : ''}</div></div>
+                <div class="text-2xl font-black text-slate-300">🥈 2e</div>
+              </div>` : ''}
+            ${p1 ? `
+              <div class="w-1/3 glass rounded-t-3xl p-4 h-60 flex flex-col justify-between border-amber-400 bg-amber-500/15 shadow-2xl transition-all duration-500 ${show1 ? 'opacity-100 translate-y-0 animate-pop' : 'opacity-15 translate-y-4'}">
+                <div class="text-5xl">${show1 ? p1.avatar : '❓'}</div>
+                <div><div class="font-black text-xl truncate">${show1 ? escapeHTML(p1.name) : '...'}</div><div class="text-base text-amber-300 font-black">${show1 ? p1.score + ' pts' : ''}</div></div>
+                <div class="text-3xl font-black text-amber-300">🥇 1er</div>
+              </div>` : '<p class="text-slate-400">Aucun joueur dans cette partie.</p>'}
+            ${p3 ? `
+              <div class="w-1/3 glass rounded-t-3xl p-4 h-36 flex flex-col justify-between border-amber-700/50 transition-all duration-500 ${show3 ? 'opacity-100 translate-y-0 animate-pop' : 'opacity-15 translate-y-4'}">
+                <div class="text-3xl">${show3 ? p3.avatar : '❓'}</div>
+                <div><div class="font-black text-base truncate">${show3 ? escapeHTML(p3.name) : '...'}</div><div class="text-xs text-slate-300 font-bold">${show3 ? p3.score + ' pts' : ''}</div></div>
+                <div class="text-xl font-black text-amber-500">🥉 3e</div>
+              </div>` : ''}
           </div>
           <div class="flex flex-wrap justify-center gap-3">
-            <button onclick="exportResultsCSV()" class="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-extrabold text-sm btn-3d">📥 Exporter les résultats (.csv)</button>
-            <button onclick="quitHostToDashboard()" class="px-6 py-3 rounded-xl glass-light hover:bg-white/20 font-bold text-sm">Retour à Mes Quiz</button>
+            ${nextBtnLabel ? `<button onclick="revealNextPodiumPlace()" class="px-8 py-4 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 font-black text-lg shadow-xl btn-3d">${nextBtnLabel}</button>` : ''}
+            ${!nextBtnLabel ? `
+              <button onclick="exportResultsCSV()" class="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-extrabold text-sm btn-3d">📥 Exporter les résultats (.csv)</button>
+              <button onclick="quitHostToDashboard()" class="px-6 py-3 rounded-xl glass-light hover:bg-white/20 font-bold text-sm">Retour à Mes Quiz</button>
+            ` : ''}
           </div>
         </div>
       `;
@@ -2050,11 +2587,7 @@
       const ranked = Object.values(hostPlayers).sort((a, b) => b.score - a.score);
       let csv = '\uFEFFRang;Pseudo;Score\n';
       ranked.forEach((p, i) => { csv += `${i+1};"${p.name.replace(/"/g, '""')}";${p.score}\n`; });
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `resultats_${(hostQuiz?.title || 'mouahoot').replace(/[^a-z0-9]/gi, '_')}.csv`;
-      a.click();
+      downloadCSVFile(csv, `resultats_${(hostQuiz?.title || 'mouahoot').replace(/[^a-z0-9]/gi, '_')}.csv`);
     };
 
     window.confirmQuitHost = () => {
@@ -2063,15 +2596,26 @@
 
     window.quitHostToDashboard = () => {
       if (hostTimer) clearInterval(hostTimer);
-      stopBgMusic();
+      stopBgMusic(true);
       if (hostPeer) { try { hostPeer.destroy(); } catch(e){} hostPeer = null; }
       hostQuiz = null;
       openCreatorDashboard();
     };
 
-    // ==================== PLAYER LIVE ENGINE (MOBILE) ====================
-    const AVATARS = ['🦊', '🐼', '🦁', '🐸', '🐙', '🦄', '🤖', '👽', '🦖', '🐝', '🦉', '🚀'];
-    const RANDOM_NAMES = ['SuperRenard', 'TurboPanda', 'QuizNinja', 'ÉclairBleu', 'MaîtreHiboux', 'FuséeCosmique', 'TigreMalin', 'GénieExpress'];
+    // ==================== PLAYER LIVE ENGINE (MOBILE + 112 AVATARS + RECONNECT) ====================
+    const AVATARS = [
+      '🦊','🐼','🦁','🐸','🐙','🦄','🤖','👽','🦖','🐝','🦉','🚀',
+      '🐶','🐱','🐭','🐹','🐰','🐻','🐨','🐯','🐮','🐷','🐵','🐔',
+      '🐧','🐦','🐤','🦆','🦅','🦇','🐺','🐗','🐴','🦋','🐛','🐌',
+      '🐞','🐢','🐍','🦎','🦕','🐳','🐬','🐟','🦈','🦀','🦞','🦐',
+      '🦑','🐊','🦓','🦍','🦧','🐘','🦛','🦏','🐪','🦒','🦘','🐃',
+      '🦌','🦚','🦜','🦢','🦩','🦝','🦡','🦦','🦥','🐿️','🦔','🐉',
+      '👻','🤡','🤠','🥳','😎','🤓','🧐','🤩','🥷','🧙','🧛','🧟',
+      '🧜','🧚','🧞','🦸','🦹','👩‍🚀','👨‍🚒','🕵️','👑','🎩','💎','🔥',
+      '⚡','🌈','⭐','🌙','☀️','🍀','🌵','🍕','🍔','🌮','🍩','🍪',
+      '🍓','🥑','⚽','🏀','🎮','🎸','🎨','🏆'
+    ];
+    const RANDOM_NAMES = ['SuperRenard', 'TurboPanda', 'QuizNinja', 'ÉclairBleu', 'MaîtreHiboux', 'FuséeCosmique', 'TigreMalin', 'GénieExpress', 'DragonZen', 'ComèteOr'];
 
     window.goToPlayerJoin = (prefillPin = '') => {
       playerPin = prefillPin || document.getElementById('home-pin-input').value.trim();
@@ -2081,11 +2625,18 @@
     };
 
     function renderPlayerJoinForm() {
+      let savedName = '';
+      if (playerPin) {
+        try {
+          const saved = JSON.parse(localStorage.getItem('mh_player_' + playerPin) || 'null');
+          if (saved) { savedName = saved.name || ''; if (saved.avatar) playerProfile.avatar = saved.avatar; }
+        } catch(e){}
+      }
       const stage = document.getElementById('player-stage');
       stage.innerHTML = `
-        <div class="glass rounded-3xl p-6 space-y-5 animate-pop">
+        <div class="glass rounded-3xl p-6 space-y-4 animate-pop">
           <div class="text-center">
-            <button onclick="showView('view-home')" class="text-xs text-slate-400 hover:text-white mb-2 inline-block">← Accueil</button>
+            <button onclick="showView('view-home')" class="text-xs text-slate-400 hover:text-white mb-1 inline-block">← Accueil</button>
             <h2 class="text-2xl font-black">Rejoindre MouaHoot!</h2>
           </div>
           <div>
@@ -2094,17 +2645,20 @@
               class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-white/15 text-center text-2xl font-black tracking-widest" />
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-300 mb-1">Votre pseudo</label>
+            <label class="block text-xs font-bold text-slate-300 mb-1">Votre pseudo (utilisez le même pour vous reconnecter)</label>
             <div class="flex gap-2">
-              <input id="p-name" type="text" maxlength="18" placeholder="Ex: Alex"
+              <input id="p-name" type="text" maxlength="18" value="${escapeHTML(savedName)}" placeholder="Ex: Alex"
                 class="flex-1 px-4 py-3 rounded-xl bg-slate-900 border border-white/15 font-bold" />
               <button onclick="pickRandomPseudo()" class="px-3.5 rounded-xl glass-light hover:bg-white/15 text-lg" title="Pseudo aléatoire">🎲</button>
             </div>
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-300 mb-2">Votre avatar</label>
-            <div class="grid grid-cols-6 gap-2">
-              ${AVATARS.map(av => `<button onclick="selectPlayerAvatar('${av}', this)" class="p-avatar-btn text-2xl p-2 rounded-xl glass-light ${av===playerProfile.avatar ? 'ring-2 ring-fuchsia-400 bg-fuchsia-500/20' : ''}">${av}</button>`).join('')}
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="text-xs font-bold text-slate-300">Votre avatar (<span id="p-chosen-av" class="text-base">${playerProfile.avatar}</span> — ${AVATARS.length} choix)</label>
+              <button onclick="pickRandomAvatar()" class="text-[11px] px-2 py-0.5 rounded-lg glass-light hover:bg-white/15 font-bold">🎲 Aléatoire</button>
+            </div>
+            <div class="grid grid-cols-6 sm:grid-cols-8 gap-1.5 max-h-40 overflow-y-auto p-2 rounded-2xl bg-slate-900/60 border border-white/10">
+              ${AVATARS.map(av => `<button type="button" onclick="selectPlayerAvatar('${av}', this)" class="p-avatar-btn text-xl p-1.5 rounded-xl glass-light hover:bg-white/15 ${av===playerProfile.avatar ? 'ring-2 ring-fuchsia-400 bg-fuchsia-500/25' : ''}">${av}</button>`).join('')}
             </div>
           </div>
           <button id="p-join-btn" onclick="connectPlayerToHost()" class="w-full py-4 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 font-black text-lg btn-3d">
@@ -2118,52 +2672,90 @@
       document.getElementById('p-name').value = RANDOM_NAMES[Math.floor(Math.random() * RANDOM_NAMES.length)];
     };
 
-    window.selectPlayerAvatar = (av, btn) => {
+    window.pickRandomAvatar = () => {
+      const av = AVATARS[Math.floor(Math.random() * AVATARS.length)];
       playerProfile.avatar = av;
-      document.querySelectorAll('.p-avatar-btn').forEach(b => b.classList.remove('ring-2', 'ring-fuchsia-400', 'bg-fuchsia-500/20'));
-      btn.classList.add('ring-2', 'ring-fuchsia-400', 'bg-fuchsia-500/20');
+      const el = document.getElementById('p-chosen-av');
+      if (el) el.textContent = av;
+      document.querySelectorAll('.p-avatar-btn').forEach(b => {
+        const match = b.textContent === av;
+        b.classList.toggle('ring-2', match);
+        b.classList.toggle('ring-fuchsia-400', match);
+        b.classList.toggle('bg-fuchsia-500/25', match);
+      });
     };
 
-    window.connectPlayerToHost = () => {
-      const pin = document.getElementById('p-pin').value.trim();
-      const name = document.getElementById('p-name').value.trim();
-      if (pin.length < 4 || !name) { showToast('Entrez un code PIN et un pseudo.', 'warn'); return; }
-      playerPin = pin;
-      playerProfile.name = name;
-      playerProfile.id = sessionStorage.getItem('mh_pid_' + pin) || ('p_' + Math.random().toString(36).slice(2, 10));
-      sessionStorage.setItem('mh_pid_' + pin, playerProfile.id);
+    window.selectPlayerAvatar = (av, btn) => {
+      playerProfile.avatar = av;
+      const el = document.getElementById('p-chosen-av');
+      if (el) el.textContent = av;
+      document.querySelectorAll('.p-avatar-btn').forEach(b => b.classList.remove('ring-2', 'ring-fuchsia-400', 'bg-fuchsia-500/25'));
+      btn.classList.add('ring-2', 'ring-fuchsia-400', 'bg-fuchsia-500/25');
+    };
+
+    window.connectPlayerToHost = (isReconnect = false) => {
+      if (!isReconnect) {
+        const pin = document.getElementById('p-pin')?.value.trim() || playerPin;
+        const name = document.getElementById('p-name')?.value.trim() || playerProfile.name;
+        if (pin.length < 4 || !name) { showToast('Entrez un code PIN et un pseudo.', 'warn'); return; }
+        playerPin = pin;
+        playerProfile.name = name;
+      }
+
+      let stored = null;
+      try { stored = JSON.parse(localStorage.getItem('mh_player_' + playerPin) || 'null'); } catch(e){}
+      if (stored && normalizeText(stored.name) === normalizeText(playerProfile.name) && stored.id) {
+        playerProfile.id = stored.id;
+      } else if (!playerProfile.id) {
+        playerProfile.id = 'p_' + Math.random().toString(36).slice(2, 10);
+      }
+      try { localStorage.setItem('mh_player_' + playerPin, JSON.stringify(playerProfile)); } catch(e){}
 
       const btn = document.getElementById('p-join-btn');
-      btn.disabled = true; btn.textContent = 'Connexion...';
+      if (btn) { btn.disabled = true; btn.textContent = 'Connexion...'; }
 
       if (playerPeer) { try { playerPeer.destroy(); } catch(e){} }
       playerPeer = new Peer();
       playerPeer.on('open', () => {
-        playerConn = playerPeer.connect('mouahoot-' + pin);
+        playerConn = playerPeer.connect('mouahoot-' + playerPin);
         playerConn.on('open', () => {
           playerConn.send({ type: 'join', playerId: playerProfile.id, name: playerProfile.name, avatar: playerProfile.avatar });
         });
         playerConn.on('data', handlePlayerMessage);
-        playerConn.on('close', () => showToast('Connexion à l\'hôte interrompue.', 'warn'));
+        playerConn.on('close', () => {
+          showToast('Connexion interrompue. Cliquez pour vous reconnecter sans perdre vos points.', 'warn');
+          document.getElementById('player-stage').innerHTML = `
+            <div class="glass rounded-3xl p-8 text-center space-y-4 animate-pop">
+              <div class="text-5xl">📡</div>
+              <h3 class="text-2xl font-black text-amber-300">Connexion interrompue</h3>
+              <p class="text-sm text-slate-300">Vos points sont conservés sur l'écran Hôte. Reconnectez-vous en un clic :</p>
+              <button onclick="connectPlayerToHost(true)" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 font-black text-base btn-3d">🔄 Se reconnecter</button>
+            </div>
+          `;
+        });
       });
       playerPeer.on('error', () => {
-        showToast('Impossible de trouver la salle ' + pin, 'error');
-        btn.disabled = false; btn.textContent = 'Entrer dans la partie ▶';
+        showToast('Impossible de trouver la salle ' + playerPin, 'error');
+        if (btn) { btn.disabled = false; btn.textContent = 'Entrer dans la partie ▶'; }
       });
     };
 
     function handlePlayerMessage(msg) {
       if (msg.type === 'joined') {
+        playerProfile.id = msg.player.id;
+        playerProfile.name = msg.player.name || playerProfile.name;
         playerJokers = msg.player.jokers || { fifty: 0, x2: 0, shield: 0 };
+        try { localStorage.setItem('mh_player_' + playerPin, JSON.stringify(playerProfile)); } catch(e){}
         document.getElementById('player-header').classList.remove('hidden');
         document.getElementById('player-header').classList.add('flex');
         document.getElementById('player-hdr-avatar').textContent = playerProfile.avatar;
         document.getElementById('player-hdr-name').textContent = playerProfile.name;
         document.getElementById('player-hdr-score').textContent = (msg.player.score || 0) + ' pts';
+        if (msg.reconnected) showToast(`Reconnecté avec ${msg.player.score || 0} pts conservés !`, 'success');
         document.getElementById('player-stage').innerHTML = `
           <div class="glass rounded-3xl p-8 text-center space-y-3 animate-pop">
             <div class="text-6xl">${playerProfile.avatar}</div>
-            <h3 class="text-2xl font-black text-emerald-300">Vous êtes dans la partie !</h3>
+            <h3 class="text-2xl font-black text-emerald-300">${msg.reconnected ? 'Bon retour dans la partie !' : 'Vous êtes dans la partie !'}</h3>
             <p class="text-sm text-slate-300">Regardez votre pseudo sur l'écran principal...</p>
           </div>
         `;
@@ -2335,7 +2927,7 @@
           <div class="space-y-2.5">
             <div class="flex items-center justify-between gap-2 glass-light p-2 rounded-xl">
               <div class="flex gap-1.5">
-                ${['#0f172a', '#ef4444', '#2563eb', '#16a34a', '#eab308'].map((col, i) => `<button onclick="setDrawColor('${col}')" style="background:${col}" class="w-7 h-7 rounded-full border-2 border-white"></button>`).join('')}
+                ${['#0f172a', '#ef4444', '#2563eb', '#16a34a', '#eab308'].map((col) => `<button onclick="setDrawColor('${col}')" style="background:${col}" class="w-7 h-7 rounded-full border-2 border-white"></button>`).join('')}
               </div>
               <div class="flex gap-1.5">
                 <button onclick="setDrawSize(4)" class="px-2 py-1 rounded-lg glass-light text-xs font-bold">Fin</button>
@@ -2348,7 +2940,7 @@
             <button onclick="sendPlayerDrawing()" class="w-full py-3.5 rounded-xl bg-cyan-500 text-slate-950 font-black btn-3d">Envoyer mon dessin ▶</button>
           </div>
         `;
-        initPlayerDrawingCanvas();
+        initCanvasById('p-draw-canvas');
       }
     }
 
@@ -2400,7 +2992,7 @@
       document.getElementById('p-pin-send').disabled = false;
     };
 
-    // Drawing Canvas Logic
+    // Drawing Canvas Logic (shared by Player & Studio Tester)
     let drawColor = '#0f172a', drawSize = 4, isDrawing = false, drawCtx = null;
     window.setDrawColor = (c) => { drawColor = c; };
     window.setDrawSize = (s) => { drawSize = s; };
@@ -2411,24 +3003,25 @@
       drawCtx.fillRect(0, 0, c.width, c.height);
     };
 
-    function initPlayerDrawingCanvas() {
-      const c = document.getElementById('p-draw-canvas');
+    function initCanvasById(canvasId) {
+      const c = document.getElementById(canvasId);
       if (!c) return;
       c.width = c.offsetWidth || 320;
-      c.height = c.offsetHeight || 256;
-      drawCtx = c.getContext('2d');
-      drawCtx.fillStyle = '#ffffff';
-      drawCtx.fillRect(0, 0, c.width, c.height);
-      drawCtx.lineCap = 'round';
-      drawCtx.lineJoin = 'round';
+      c.height = c.offsetHeight || 220;
+      const ctx = c.getContext('2d');
+      if (canvasId === 'p-draw-canvas') drawCtx = ctx;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
 
       const getPos = (e) => {
         const rect = c.getBoundingClientRect();
         const pt = e.touches ? e.touches[0] : e;
         return { x: (pt.clientX - rect.left) * (c.width / rect.width), y: (pt.clientY - rect.top) * (c.height / rect.height) };
       };
-      const start = (e) => { e.preventDefault(); isDrawing = true; const p = getPos(e); drawCtx.beginPath(); drawCtx.moveTo(p.x, p.y); };
-      const move = (e) => { if (!isDrawing) return; e.preventDefault(); const p = getPos(e); drawCtx.strokeStyle = drawColor; drawCtx.lineWidth = drawSize; drawCtx.lineTo(p.x, p.y); drawCtx.stroke(); };
+      const start = (e) => { e.preventDefault(); isDrawing = true; const p = getPos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); };
+      const move = (e) => { if (!isDrawing) return; e.preventDefault(); const p = getPos(e); ctx.strokeStyle = drawColor; ctx.lineWidth = drawSize; ctx.lineTo(p.x, p.y); ctx.stroke(); };
       const end = () => { isDrawing = false; };
 
       c.addEventListener('mousedown', start); c.addEventListener('mousemove', move); window.addEventListener('mouseup', end);
