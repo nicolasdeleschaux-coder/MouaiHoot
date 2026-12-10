@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="fr">
-<head>
+<head><script type='text/javascript' nonce='o7ik6UrXr7C/ReUMy1OyvQ==' src='https://contribution.usercontent.google.com/KSAnGhdCIpommKkorD5NtGcCjFHF8ksvpGipRWHmVCdQQJJybXgw7S8_qxjgXV2Q6Synp9GPJXGWlkesUJug0GjMFRe-cZEKbMqHYXK-84M4_MN-9ogCGCsGlfNCsdPzbK74V9Z-0jemKBUksufnGnUnWJnaOQAWaLgXG6A4DT9w6DUIFswZoKf3GecOX-1-S4yIKjeaLo2l4s4s7tI_2w6iAgURnchWsA56mEsClMjw-bIH5IqOklBcNRtud-fZDENfl6lm83p1vC0_b6Bap8FR7tnTn_E1UP_94Fwgojxoy60LzlkTDH2EJJw9i5tK9DVn45j_8jDMW_Mdlhpm4-v5TV5OZTU2JZj241ZZfQWlQvZBnE7DI-uaOL4kprebUNEUkkDVEpZqmPUuMBZr0f6yomBdE6fV-GMo-AY1ul9243bkT6BW608D9JuRthfMhQLFdlDOGnXZH-Ed6zW2Y1xhqPiMnccrrvJbViRSTdyCZvOV4sJG678bfcar69Qj6bTvPjc0JFIhkD_VJFT4615L8OtJS0_mE05sohZ9MWnsmoEA6Ydz9Ay9_e99i6XiY0Eet_jRXT6Be-rfytEaIMVVjnmbVqdaMSly_6Cp4B_Q5QKnkcgfGoIHKnbV9TzUEZjXIbH4iece_wilWxjB9466osltu9FiTalgjomod9e8PLdhR0l7SGsN_iXs2fSPV0iSr2l1FpLET72szw'></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>MouaHoot! v4.2 — Quiz Interactif Temps Réel</title>
+  <title>MouaHoot! v4.3 — Quiz Interactif Temps Réel</title>
 
   <!-- Tailwind CSS & Google Fonts (Inter) -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -511,7 +511,10 @@
     <header class="glass px-4 py-3 flex items-center justify-between gap-3">
       <div class="flex items-center gap-3">
         <span class="font-black text-xl bg-gradient-to-r from-fuchsia-400 to-cyan-300 bg-clip-text text-transparent">MouaHoot!</span>
-        <span class="px-3 py-1 rounded-full bg-white/10 text-xs font-extrabold">PIN : <span id="host-top-pin" class="text-cyan-300 tracking-widest">------</span></span>
+        <button type="button" onclick="openHostQrModal()" class="px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-extrabold cursor-pointer transition inline-flex items-center gap-1.5" title="Réafficher le QR Code en pleine partie">
+          <span>📱 QR / PIN :</span>
+          <span id="host-top-pin" class="text-cyan-300 tracking-widest">------</span>
+        </button>
         <span id="host-q-progress" class="text-xs text-slate-300 font-semibold hidden">Question 1/1</span>
       </div>
       <div class="flex items-center gap-2">
@@ -558,6 +561,26 @@
     </div>
   </div>
 
+  <!-- ==================== IN-GAME QR CODE MODAL (HOST v4.3) ==================== -->
+  <div id="host-qr-modal" class="fixed inset-0 z-[85] bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4" onclick="closeHostQrModal()">
+    <div class="glass rounded-3xl p-6 max-w-sm w-full text-center space-y-4 shadow-2xl animate-pop border border-cyan-400/30" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between">
+        <span class="font-extrabold text-base text-fuchsia-300">📱 Rejoindre la partie</span>
+        <button type="button" onclick="closeHostQrModal()" class="w-8 h-8 rounded-full glass-light hover:bg-white/20 font-bold" title="Fermer">✕</button>
+      </div>
+      <div id="host-qr-modal-code" class="bg-white p-4 rounded-2xl inline-block mx-auto shadow-xl"></div>
+      <div>
+        <p class="text-[11px] uppercase tracking-widest text-slate-400 font-bold">Code PIN</p>
+        <div id="host-qr-modal-pin" class="text-4xl font-black tracking-widest text-white">------</div>
+      </div>
+      <p id="host-qr-modal-url" class="text-xs text-slate-400 break-all"></p>
+      <div class="flex gap-2 pt-1">
+        <button type="button" onclick="copyHostJoinUrl()" class="flex-1 py-2.5 rounded-xl glass-light hover:bg-white/20 text-xs font-bold">📋 Copier le lien</button>
+        <button type="button" onclick="closeHostQrModal()" class="flex-1 py-2.5 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-500 text-xs font-extrabold">Fermer</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== APPLICATION SCRIPT (FIREBASE + PEERJS) ==================== -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
@@ -565,8 +588,8 @@
     import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // ==================== VERSION & BUILD CONSTANTS ====================
-    const APP_VERSION = "v4.2";
-    const APP_BUILD_DATE = "07/12/2026 à 21:24";
+    const APP_VERSION = "v4.3";
+    const APP_BUILD_DATE = "10/12/2026 à 22:29";
     document.getElementById("app-version-badge").textContent = `MouaHoot! ${APP_VERSION} • Code du ${APP_BUILD_DATE}`;
 
     // Configuration PeerJS robuste partagée (STUN Google + Twilio)
@@ -831,12 +854,12 @@
     function buildDemoQuiz() {
       return {
         id: 'quiz_' + Date.now(),
-        title: 'Quiz Démo Complet (14 modes — v4.2)',
+        title: 'Quiz Démo Complet (14 modes — v4.3)',
         updatedAt: Date.now(),
         rules: defaultRules(),
         questions: [
           {
-            id: 'q1', type: 'slide', title: 'Bienvenue dans le Quiz Démo MouaHoot! v4.2 🎯',
+            id: 'q1', type: 'slide', title: 'Bienvenue dans le Quiz Démo MouaHoot! v4.3 🎯',
             body: 'Ce quiz vous permet de tester les 14 types d\'écrans disponibles : QCM, Vrai/Faux, Réponse courte, Curseur, Puzzle, Place le pin\'s, Buzzer, Dessin, Sondage, Échelles, Nuage de mots et Question ouverte.',
             timer: 0, pointsMult: 0, mediaType: 'none', mediaUrl: ''
           },
@@ -2106,6 +2129,42 @@
       renderHostLobbyPlayers();
     }
 
+    // ==================== IN-GAME QR CODE MODAL (HOST v4.3) ====================
+    window.openHostQrModal = () => {
+      if (!hostPin) return;
+      const joinUrl = `${window.location.origin}${window.location.pathname}?pin=${hostPin}`;
+      const box = document.getElementById('host-qr-modal-code');
+      box.innerHTML = '';
+      new QRCode(box, { text: joinUrl, width: 220, height: 220 });
+      document.getElementById('host-qr-modal-pin').textContent = hostPin;
+      document.getElementById('host-qr-modal-url').textContent = joinUrl;
+      const m = document.getElementById('host-qr-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    };
+
+    window.closeHostQrModal = () => {
+      const m = document.getElementById('host-qr-modal');
+      if (!m) return;
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    };
+
+    window.copyHostJoinUrl = async () => {
+      if (!hostPin) return;
+      const joinUrl = `${window.location.origin}${window.location.pathname}?pin=${hostPin}`;
+      try {
+        await navigator.clipboard.writeText(joinUrl);
+        showToast('Lien de la partie copié !', 'success');
+      } catch (e) {
+        showToast('Copiez le lien affiché ci-dessus.', 'info');
+      }
+    };
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeHostQrModal();
+    });
+
     function renderHostLobbyPlayers() {
       const grid = document.getElementById('lobby-players-grid');
       const countEl = document.getElementById('lobby-player-count');
@@ -2652,6 +2711,7 @@
     };
 
     window.quitHostToDashboard = () => {
+      closeHostQrModal();
       if (hostTimer) clearInterval(hostTimer);
       stopBgMusic(true);
       if (hostPeer) { try { hostPeer.destroy(); } catch(e){} hostPeer = null; }
