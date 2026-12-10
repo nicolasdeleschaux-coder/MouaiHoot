@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="fr">
-<head><script type='text/javascript' nonce='avhzff65CbD6FizofnBi/w==' src='https://contribution.usercontent.google.com/7HEIU3mfd-I8gb9bC7-OM20bgjvdN7OWyyFsTB8PIP-SkqabFfLDtjmCpknGOV4uCXd-XGHFldPsPeitlOlLhETh6Pf5m6lTFiaic2zhzZhqzgj4dJMFcg3YL9JYowgIzDLf9BFQlLCeITtzoM3oSo7Eg1aLODx_Gue-755yLusOe3rNKnphLob4etWCqQKBMQeGiAsF__hQzt8fVd0hhBFWDvbr0WupS3OtsH3OLPP2Zsk1gQ9pbh-sR_W_jxHXWTIudkSvYI9ugLH7CyaC1OpJrMsbahsO1pGLoRuQFnO7X07GTg4l-k2JF31Xh6argAxP9TybZPG9UX5dmF4K-JbARvWKqA6k3XLgbN8kNfahGzQ11rjIcTBkJf25XyGN9HwlG2zgxpXzCqYE8QUNuQ1QuEGfHaisNWu4M90U2L00XuNsKLMPqKa05YhuERKpuLA8161MrQcEqE_XKxgoPZdjA9usDq1qCNfygPzBgt7zJ9kssULKjS6MX6yIWTkifK9Q-LHI4_5V2oAVhjrZKtbu6OHevxZXRHSNtx5j0D9jTj589o-d7VvY_JzAtI_RxTzLjBgj0LLKAwl0qpsZG6XhMKog9a00YOYYOKk-NIFNbjuNYdMLJ7jU22N8KeYpPuoL51sxviOOYgZTzkrfllILUGQnZS45-Gt1ciJsy0LbFzHku1vyzAG2HTWon6SljhOM0_ftLa15J0pjWg'></script>
+<head><script type='text/javascript' nonce='d2MtxnOr6TnTMFIirqvasQ==' src='https://contribution.usercontent.google.com/pbwHiTpRWOvaYFCXrkaHlySDmvoknGfxYkmuMx9p-GBSuW5DXavbAhg7iC_6FmfUCEktlCZmO0b0D7uMTHJ2lv9g229s3Tl77Fqjnm2TrIyRepWvlI6Nn2u-b2X8I6vbsjqMBotEuJX9D8SnLOw1YR9owfxFDEz2WMLZJUXfN8I9Zf2bRx2sBrpUTdZxbpgogyKk3PXSVYwrT2Gf2kXmkkN_x_2_9Qyc8JaAU1ue7YF8Lqas4yx0txdOrRSKOvm-CvWPGhyckLKohSDUneiDlCxIe-OibsSAekSKKmADJL68L4zX7N4RKS7iiZ79S0nE5SpT3vyALBmTSaYYVLQQo3wz4ymLFlq9NhTCPzclBPqNX_UcjA5K7Bys9HDjDR7rnWzxvvY-HJt6dfoO9T83W83Bv_1TrDOgppDdeNdF8D5KO3oik0SorZcl6anQcP69X8bPZi8eNwNVoXGvtWdw2NP-viy7zHaPsiJTALVrc5tqrUiTvNWSUcgmKeTYsQcfxPdGKs19E9DZD_KVUeVl4yY3Og-YLW-dmMKrDEfgE-uHqUE_j_Q4htLo0RjI7w31wLe14CQ8MQevWBLoDfwLrWPPSrXTb5i-Pr578WGXVoeSvbI_WXZ_ZVcEm2qmHv_dEDYVOljXddkxx1nFK_PzZ_HhLACV_5R-kMAxqvDFVgiCpbW4_qcaKIZxySpObjfp-UPdUbUq31KV2AKtHQ'></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>MouaHoot! v4.4.3 — Quiz Interactif Temps Réel</title>
+  <title>MouaHoot! v4.4.4 — Quiz Interactif Temps Réel</title>
 
   <!-- Tailwind CSS & Google Fonts (Inter) -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -311,7 +311,7 @@
 
       <div class="glass-light rounded-xl p-3 text-[11px] text-slate-300 space-y-1">
         <div class="font-bold text-fuchsia-300">Colonnes reconnues :</div>
-        <code class="block text-[10px] text-slate-200 break-all">type;titre;chrono;pointsMult;choix1;choix2;choix3;choix4;bonnesReponses;reponsesAcceptees;min;max;cible;marge;mediaType;mediaUrl</code>
+        <code class="block text-[10px] text-slate-200 break-all">type;titre;chrono;pointsMult;choix1;choix2;choix3;choix4;bonnesReponses;reponsesAcceptees;min;max;cible;marge;mediaType;mediaUrl;attente</code>
         <p class="text-slate-400">Types : <code>qcm, tf, short, slider, puzzle, pin, buzzer, drawing, poll, scale, nps, wordcloud, open, slide</code>. Pour <code>bonnesReponses</code> : numéros 1 à 4 séparés par virgule (ex: <code>1</code> ou <code>1,3</code>).</p>
       </div>
     </div>
@@ -588,8 +588,8 @@
     import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // ==================== VERSION & BUILD CONSTANTS ====================
-    const APP_VERSION = "v4.4.3";
-    const APP_BUILD_DATE = "10/12/2026 à 23:02";
+    const APP_VERSION = "v4.4.4";
+    const APP_BUILD_DATE = "10/12/2026 à 23:05";
     document.getElementById("app-version-badge").textContent = `MouaHoot! ${APP_VERSION} • Code du ${APP_BUILD_DATE}`;
 
     // Configuration PeerJS robuste partagée (STUN Google + Twilio)
@@ -663,6 +663,7 @@
     let hostQIdx = 0;
     let hostTimer = null;
     let hostPreviewTimer = null;
+    let hostPreviewTotal = QUESTION_PREVIEW_SECONDS;
     let hostPreviewLeft = 0;
     let hostTimeLeft = 0;
     let hostQStartTime = 0;
@@ -898,12 +899,12 @@
     function buildDemoQuiz() {
       return {
         id: 'quiz_' + Date.now(),
-        title: 'Quiz Démo Complet (14 modes — v4.4.3)',
+        title: 'Quiz Démo Complet (14 modes — v4.4.4)',
         updatedAt: Date.now(),
         rules: defaultRules(),
         questions: [
           {
-            id: 'q1', type: 'slide', title: 'Bienvenue dans le Quiz Démo MouaHoot! v4.4.3 🎯',
+            id: 'q1', type: 'slide', title: 'Bienvenue dans le Quiz Démo MouaHoot! v4.4.4 🎯',
             body: 'Ce quiz vous permet de tester les 14 types d\'écrans disponibles : QCM, Vrai/Faux, Réponse courte, Curseur, Puzzle, Place le pin\'s, Buzzer, Dessin, Sondage, Échelles, Nuage de mots et Question ouverte.',
             timer: 0, pointsMult: 0, mediaType: 'none', mediaUrl: ''
           },
@@ -1104,7 +1105,7 @@
         updatedAt: Date.now(),
         rules: defaultRules(),
         questions: [
-          { id: 'q_' + Date.now(), type: 'qcm', title: 'Votre première question ?', choices: ['Réponse A', 'Réponse B', 'Réponse C', 'Réponse D'], correctIndices: [0], timer: 20, pointsMult: 1, mediaType: 'none', mediaUrl: '' }
+          { id: 'q_' + Date.now(), type: 'qcm', title: 'Votre première question ?', choices: ['Réponse A', 'Réponse B', 'Réponse C', 'Réponse D'], correctIndices: [0], timer: 20, previewTime: QUESTION_PREVIEW_SECONDS, pointsMult: 1, mediaType: 'none', mediaUrl: '' }
         ]
       };
       await saveQuizDoc(q);
@@ -1191,8 +1192,15 @@
       return `"${s}"`;
     }
 
+    function getQuestionPreviewSeconds(q) {
+      if (!q || q.type === 'slide') return 0;
+      const val = q.previewTime;
+      if (val === undefined || val === null || val === '' || isNaN(Number(val))) return QUESTION_PREVIEW_SECONDS;
+      return Math.max(0, Math.min(60, Math.round(Number(val))));
+    }
+
     function quizToCSVString(quiz) {
-      const header = 'type;titre;chrono;pointsMult;choix1;choix2;choix3;choix4;bonnesReponses;reponsesAcceptees;min;max;cible;marge;mediaType;mediaUrl';
+      const header = 'type;titre;chrono;pointsMult;choix1;choix2;choix3;choix4;bonnesReponses;reponsesAcceptees;min;max;cible;marge;mediaType;mediaUrl;attente';
       const rows = (quiz.questions || []).map(q => {
         const ch = q.type === 'puzzle' ? (q.items || []) : (q.choices || []);
         const corr = (q.correctIndices || []).map(i => i + 1).join(',');
@@ -1202,7 +1210,7 @@
           q.type, q.title || '', q.timer ?? 20, q.pointsMult ?? 1,
           ch[0] || '', ch[1] || '', ch[2] || '', ch[3] || '',
           corr, accepted, q.min ?? '', q.max ?? '', q.target ?? '', q.tolerance ?? '',
-          q.mediaType || 'none', mediaUrlSafe
+          q.mediaType || 'none', mediaUrlSafe, getQuestionPreviewSeconds(q)
         ].map(csvEscape).join(';');
       });
       return '\uFEFF' + [header, ...rows].join('\n');
@@ -1290,8 +1298,14 @@
             const tolerance = cols[13] !== '' ? Number(cols[13]) : 10;
             const mediaType = cols[14] || 'none';
             const mediaUrl = cols[15] || '';
+            const rawPreview = cols[16];
+            const previewTime = type === 'slide'
+              ? 0
+              : (rawPreview !== undefined && rawPreview !== '' && !isNaN(Number(rawPreview))
+                  ? Math.max(0, Math.min(60, Math.round(Number(rawPreview))))
+                  : QUESTION_PREVIEW_SECONDS);
 
-            const qObj = { id: 'q_' + Date.now() + '_' + i, type, title, timer, pointsMult, mediaType, mediaUrl };
+            const qObj = { id: 'q_' + Date.now() + '_' + i, type, title, timer, previewTime, pointsMult, mediaType, mediaUrl };
             if (type === 'qcm' || type === 'poll') {
               qObj.choices = [c1, c2, c3, c4].filter((x, idx) => x !== '' || idx < 2);
               if (type === 'qcm') {
@@ -1460,7 +1474,7 @@
     };
 
     window.addQuestionOfType = (type) => {
-      const base = { id: 'q_' + Date.now(), type, title: '', timer: 20, pointsMult: 1, mediaType: 'none', mediaUrl: '' };
+      const base = { id: 'q_' + Date.now(), type, title: '', timer: 20, previewTime: type === 'slide' ? 0 : QUESTION_PREVIEW_SECONDS, pointsMult: 1, mediaType: 'none', mediaUrl: '' };
       if (type === 'qcm') Object.assign(base, { title: 'Nouvelle question QCM ?', choices: ['Option 1', 'Option 2', 'Option 3', 'Option 4'], correctIndices: [0] });
       else if (type === 'tf') Object.assign(base, { title: 'Vrai ou Faux ?', correctIndices: [0], timer: 15 });
       else if (type === 'poll') Object.assign(base, { title: 'Votre avis ?', choices: ['Choix A', 'Choix B', 'Choix C', 'Choix D'], pointsMult: 0 });
@@ -1682,6 +1696,7 @@
       const box = document.getElementById('studio-right');
       const q = editingQuiz.questions[selectedQIndex];
       if (!q) { box.innerHTML = ''; return; }
+      const previewSec = getQuestionPreviewSeconds(q);
       box.innerHTML = `
         <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Paramètres de l'écran</h4>
         <div>
@@ -1690,6 +1705,24 @@
             ${[0, 10, 15, 20, 30, 45, 60, 90, 120].map(t => `<option value="${t}" ${(q.timer??20)===t?'selected':''}>${t===0 ? 'Sans limite' : t + ' secondes'}</option>`).join('')}
           </select>
         </div>
+        ${q.type !== 'slide' ? `
+          <div class="glass-light rounded-2xl p-3 space-y-2 border border-fuchsia-400/25">
+            <label class="block text-xs font-bold text-fuchsia-200">👀 Lecture avant réponses (secondes)</label>
+            <div class="flex items-center gap-2">
+              <input id="studio-preview-time-input" type="number" min="0" max="60" step="1" value="${previewSec}"
+                class="w-20 px-3 py-2 rounded-xl bg-slate-900 border border-white/15 text-sm font-black text-center focus:border-fuchsia-400 focus:outline-none"
+                oninput="setQuestionPreviewTime(this.value)"
+                onchange="setQuestionPreviewTime(this.value, true)" />
+              <span class="text-xs text-slate-300 font-semibold">${previewSec === 0 ? 'Immédiat (sans attente)' : 'sec. avant réponses'}</span>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              ${[0, 3, 5, 8, 10, 15].map(s => `<button type="button" onclick="setQuestionPreviewTime(${s}, true)" class="px-2 py-1 rounded-lg text-[11px] font-bold transition ${previewSec === s ? 'bg-fuchsia-600 text-white' : 'bg-slate-900/80 hover:bg-white/15 text-slate-300'}">${s === 0 ? '0s' : s + 's'}</button>`).join('')}
+            </div>
+            <button type="button" onclick="applyPreviewTimeToAllQuestions()" class="w-full py-1.5 rounded-lg bg-white/5 hover:bg-white/15 text-[11px] font-bold text-slate-300 transition">
+              Appliquer ${previewSec}s à toutes les questions
+            </button>
+          </div>
+        ` : ''}
         <div>
           <label class="block text-xs font-bold text-slate-300 mb-1.5">🏆 Multiplicateur de points</label>
           <select class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-white/15 text-sm font-bold" onchange="updateQField('pointsMult', Number(this.value))">
@@ -1716,6 +1749,25 @@
     }
 
     window.updateQField = (field, val) => { editingQuiz.questions[selectedQIndex][field] = val; markStudioDirty(); };
+    window.setQuestionPreviewTime = (rawVal, rerender = false) => {
+      const q = editingQuiz?.questions?.[selectedQIndex];
+      if (!q) return;
+      const n = Math.max(0, Math.min(60, Math.round(Number(rawVal) || 0)));
+      q.previewTime = n;
+      markStudioDirty();
+      if (rerender) renderStudioSettings();
+    };
+    window.applyPreviewTimeToAllQuestions = () => {
+      if (!editingQuiz || !Array.isArray(editingQuiz.questions)) return;
+      const q = editingQuiz.questions[selectedQIndex];
+      const sec = getQuestionPreviewSeconds(q);
+      editingQuiz.questions.forEach(item => {
+        if (item.type !== 'slide') item.previewTime = sec;
+      });
+      markStudioDirty();
+      renderStudioSettings();
+      showToast(`Temps de lecture fixé à ${sec}s sur toutes les questions.`, 'success');
+    };
     window.updateQChoice = (i, val) => { editingQuiz.questions[selectedQIndex].choices[i] = val; markStudioDirty(); };
     window.toggleQCorrect = (i) => {
       const q = editingQuiz.questions[selectedQIndex];
@@ -2261,13 +2313,14 @@
     function sendQuestionPreviewToPlayer(p) {
       const q = hostQuiz.questions[hostQIdx];
       if (!q || !p.conn || !p.conn.open) return;
+      const totalSec = Math.max(1, hostPreviewTotal || getQuestionPreviewSeconds(q) || QUESTION_PREVIEW_SECONDS);
       p.conn.send({
         type: 'question_preview',
         qType: q.type,
         typeLabel: TYPE_LABELS[q.type] || q.type,
         title: q.title || '',
-        secondsLeft: Math.max(1, hostPreviewLeft || QUESTION_PREVIEW_SECONDS),
-        totalSeconds: QUESTION_PREVIEW_SECONDS,
+        secondsLeft: Math.max(1, hostPreviewLeft || totalSec),
+        totalSeconds: totalSec,
         qNum: hostQIdx + 1,
         qTotal: hostQuiz.questions.length
       });
@@ -2275,7 +2328,8 @@
 
     function renderHostQuestionPreview(q) {
       const stage = document.getElementById('host-stage');
-      const pct = Math.max(0, Math.min(100, (hostPreviewLeft / QUESTION_PREVIEW_SECONDS) * 100));
+      const totalSec = Math.max(1, hostPreviewTotal || QUESTION_PREVIEW_SECONDS);
+      const pct = Math.max(0, Math.min(100, (hostPreviewLeft / totalSec) * 100));
       stage.innerHTML = `
         <div class="w-full max-w-4xl mx-auto text-center space-y-8 animate-pop py-6">
           <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-fuchsia-500/20 border border-fuchsia-400/40 text-fuchsia-200 text-sm font-extrabold">
@@ -2352,16 +2406,19 @@
 
       document.getElementById('host-q-progress').textContent = `Écran ${hostQIdx + 1} / ${hostQuiz.questions.length}`;
 
-      // Les diapositives d'information n'ont pas de réponses : affichage immédiat
-      if (q.type === 'slide') {
+      const previewSec = getQuestionPreviewSeconds(q);
+
+      // Diapositive ou temps d'attente réglé à 0s : affichage immédiat des réponses / actions
+      if (q.type === 'slide' || previewSec <= 0) {
         hostPhase = 'preview';
         revealHostQuestionActions();
         return;
       }
 
-      // Phase de lecture de la question pendant 5 secondes (Présentateur + Joueurs)
+      // Phase de lecture de la question paramétrée pour cette question (Présentateur + Joueurs)
       hostPhase = 'preview';
-      hostPreviewLeft = QUESTION_PREVIEW_SECONDS;
+      hostPreviewTotal = previewSec;
+      hostPreviewLeft = previewSec;
       startBgMusic('question');
 
       Object.values(hostPlayers).forEach(p => sendQuestionPreviewToPlayer(p));
@@ -2373,7 +2430,7 @@
           const cntEl = document.getElementById('host-preview-count');
           const barEl = document.getElementById('host-preview-bar');
           if (cntEl) cntEl.textContent = hostPreviewLeft;
-          if (barEl) barEl.style.width = `${(hostPreviewLeft / QUESTION_PREVIEW_SECONDS) * 100}%`;
+          if (barEl) barEl.style.width = `${(hostPreviewLeft / hostPreviewTotal) * 100}%`;
           if (hostPreviewLeft <= 3) playSFX('tick');
         } else {
           revealHostQuestionActions();
