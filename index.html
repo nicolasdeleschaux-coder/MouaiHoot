@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="fr">
-<head><script type='text/javascript' nonce='o7ik6UrXr7C/ReUMy1OyvQ==' src='https://contribution.usercontent.google.com/KSAnGhdCIpommKkorD5NtGcCjFHF8ksvpGipRWHmVCdQQJJybXgw7S8_qxjgXV2Q6Synp9GPJXGWlkesUJug0GjMFRe-cZEKbMqHYXK-84M4_MN-9ogCGCsGlfNCsdPzbK74V9Z-0jemKBUksufnGnUnWJnaOQAWaLgXG6A4DT9w6DUIFswZoKf3GecOX-1-S4yIKjeaLo2l4s4s7tI_2w6iAgURnchWsA56mEsClMjw-bIH5IqOklBcNRtud-fZDENfl6lm83p1vC0_b6Bap8FR7tnTn_E1UP_94Fwgojxoy60LzlkTDH2EJJw9i5tK9DVn45j_8jDMW_Mdlhpm4-v5TV5OZTU2JZj241ZZfQWlQvZBnE7DI-uaOL4kprebUNEUkkDVEpZqmPUuMBZr0f6yomBdE6fV-GMo-AY1ul9243bkT6BW608D9JuRthfMhQLFdlDOGnXZH-Ed6zW2Y1xhqPiMnccrrvJbViRSTdyCZvOV4sJG678bfcar69Qj6bTvPjc0JFIhkD_VJFT4615L8OtJS0_mE05sohZ9MWnsmoEA6Ydz9Ay9_e99i6XiY0Eet_jRXT6Be-rfytEaIMVVjnmbVqdaMSly_6Cp4B_Q5QKnkcgfGoIHKnbV9TzUEZjXIbH4iece_wilWxjB9466osltu9FiTalgjomod9e8PLdhR0l7SGsN_iXs2fSPV0iSr2l1FpLET72szw'></script>
+<head><script type='text/javascript' nonce='6NUCYi+f6liGdpJQx2R+Tg==' src='https://contribution.usercontent.google.com/mpthxXisjtnQgJT__WcbfPdbg-PUjgT5MyMnTXJ5lFJXmnSLDxJhQK3uTOkMA3C7hV3irl18gSfhJno2oLWhDkuaEZOcISwYKPKImFj8rdwTCoOdYOzkr0L2ouHqRT3GiOJ60FQb6ZwVymwJtQncouAtMeLX2yYskYpUYVO549LPmmc0hXlib0JCanV2mzIRZm3yYt6CTR9eBp2qtrVLcnAViR0jFNK-5kHuArDlNVM25KT5Kuy-E4xKw4L1TjLRzY_tp1ABNcpOZEB4VYnWA566vCyJh0GcB6NVtFqjvXiQUzwCBuAZpuzfIKciIFDl-LqzJ4ED7ZW2Foc11EUFoC2aGwWK1qDrvERvPjWD73AX5oDblfvPvNSqtECNBlhqdssmjfZ7f0cSSSD7Sn7UNBzHx0tFcmEUEYeTQTlL7pMqa7TMiloWP1fFYjWx8136Ect990hOOYLA4u5TB6LgASJM5K-lqkyCcteAYddZl-WUJeDe7uiNm42x4-U7s54W7owfIeNDRSNyRYnHTvS3i_4WBztYYA2ckqd3QhmKsd0c27bIqnThzbAbUGBvXr4uuPFfj01IKhdLens1LfAhttiW3xQDsSv5HlCUD1jlf9zNqi_C0pxbCdJmC5eNHSNaJ447oWnVHo4O8QjD8AxFfbuOAidSPHwwbbBYnKkq20KYNbp0f5mBT4fF6giIpPAn6JOTbEfpCHuUZJyQ8w'></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>MouaHoot! v4.3 — Quiz Interactif Temps Réel</title>
+  <title>MouaHoot! v4.4 — Quiz Interactif Temps Réel</title>
 
   <!-- Tailwind CSS & Google Fonts (Inter) -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -588,8 +588,8 @@
     import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // ==================== VERSION & BUILD CONSTANTS ====================
-    const APP_VERSION = "v4.3";
-    const APP_BUILD_DATE = "10/12/2026 à 22:29";
+    const APP_VERSION = "v4.4";
+    const APP_BUILD_DATE = "10/12/2026 à 22:37";
     document.getElementById("app-version-badge").textContent = `MouaHoot! ${APP_VERSION} • Code du ${APP_BUILD_DATE}`;
 
     // Configuration PeerJS robuste partagée (STUN Google + Twilio)
@@ -668,6 +668,8 @@
     let hostHiddenItems = new Set();
     let hostAwardedDrawings = new Set();
     let hostBuzzerWinner = null;
+    let hostBuzzerPausedMedia = { mediaEls: [], ytQuestion: false, ytAmbient: false, bgSynth: false };
+    let hostYtQuestionState = null;
     let hostMuted = false;
     let hostPodiumStep = 0; // 0: none, 1: 3rd, 2: 2nd, 3: 1st
     let hostAmbientYtActiveId = null;
@@ -695,12 +697,46 @@
     // ==================== WEB AUDIO API + YOUTUBE AMBIENT MUSIC ====================
     let audioCtx = null;
     let bgMusicInterval = null;
+    let bgMusicStep = 0;
 
     function extractYoutubeId(url = '') {
       if (!url) return null;
       const m = String(url).match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([A-Za-z0-9_-]{11})/);
       return m ? m[1] : null;
     }
+
+    function buildYoutubeEmbedUrl(ytId, extraParams = '') {
+      const originParam = (window.location.protocol === 'http:' || window.location.protocol === 'https:')
+        ? `&origin=${encodeURIComponent(window.location.origin)}`
+        : '';
+      return `https://www.youtube.com/embed/${ytId}?autoplay=1&enablejsapi=1&playsinline=1${originParam}${extraParams}`;
+    }
+
+    function sendYoutubeCommand(iframe, func, args = []) {
+      if (!iframe || !iframe.contentWindow) return;
+      try {
+        iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args }), '*');
+      } catch (e) {}
+    }
+
+    window.initHostYoutubeBridge = (iframe) => {
+      if (!iframe || !iframe.contentWindow) return;
+      try {
+        iframe.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*');
+      } catch (e) {}
+    };
+
+    window.addEventListener('message', (event) => {
+      if (!event.origin || (!event.origin.includes('youtube.com') && !event.origin.includes('youtube-nocookie.com'))) return;
+      const qIframe = document.getElementById('host-media-yt');
+      if (!qIframe || event.source !== qIframe.contentWindow) return;
+      try {
+        const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+        if (data && data.event === 'infoDelivery' && data.info && typeof data.info.playerState === 'number') {
+          hostYtQuestionState = data.info.playerState;
+        }
+      } catch (e) {}
+    });
 
     function ensureAudioCtx() {
       if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -737,9 +773,12 @@
     function startYoutubeAmbient(ytId) {
       const container = document.getElementById('host-yt-ambient-container');
       if (!container || hostMuted || !ytId) return;
-      if (hostAmbientYtActiveId === ytId && container.innerHTML.trim() !== '') return;
+      if (hostAmbientYtActiveId === ytId && container.innerHTML.trim() !== '') {
+        sendYoutubeCommand(document.getElementById('host-yt-ambient-iframe'), 'playVideo');
+        return;
+      }
       hostAmbientYtActiveId = ytId;
-      container.innerHTML = `<iframe width="200" height="200" src="https://www.youtube.com/embed/${ytId}?autoplay=1&loop=1&playlist=${ytId}&controls=0" allow="autoplay; encrypted-media"></iframe>`;
+      container.innerHTML = `<iframe id="host-yt-ambient-iframe" width="200" height="200" src="${buildYoutubeEmbedUrl(ytId, `&loop=1&playlist=${ytId}&controls=0`)}" allow="autoplay; encrypted-media"></iframe>`;
     }
 
     function stopYoutubeAmbient() {
@@ -751,7 +790,7 @@
     function startBgMusic(mode = 'lobby') {
       if (hostMuted) { stopBgMusic(true); return; }
       const q = hostPhase === 'question' ? hostQuiz?.questions?.[hostQIdx] : null;
-      const qHasSoundMedia = q && (q.mediaType === 'audio' || q.mediaType === 'youtube') && q.mediaUrl;
+      const qHasSoundMedia = q && (q.mediaType === 'audio' || q.mediaType === 'video' || q.mediaType === 'youtube') && q.mediaUrl;
       if (qHasSoundMedia) {
         stopBgMusic(true);
         return;
@@ -765,10 +804,9 @@
       stopYoutubeAmbient();
       if (bgMusicInterval) { clearInterval(bgMusicInterval); bgMusicInterval = null; }
       const notes = mode === 'lobby' ? [261, 329, 392, 523, 392, 329] : [330, 392, 440, 392, 330, 293];
-      let step = 0;
       bgMusicInterval = setInterval(() => {
-        if (!hostMuted) playTone(notes[step % notes.length], 0.18, 'triangle', 0.05);
-        step++;
+        if (!hostMuted) playTone(notes[bgMusicStep % notes.length], 0.18, 'triangle', 0.05);
+        bgMusicStep++;
       }, mode === 'lobby' ? 420 : 280);
     }
 
@@ -854,12 +892,12 @@
     function buildDemoQuiz() {
       return {
         id: 'quiz_' + Date.now(),
-        title: 'Quiz Démo Complet (14 modes — v4.3)',
+        title: 'Quiz Démo Complet (14 modes — v4.4)',
         updatedAt: Date.now(),
         rules: defaultRules(),
         questions: [
           {
-            id: 'q1', type: 'slide', title: 'Bienvenue dans le Quiz Démo MouaHoot! v4.3 🎯',
+            id: 'q1', type: 'slide', title: 'Bienvenue dans le Quiz Démo MouaHoot! v4.4 🎯',
             body: 'Ce quiz vous permet de tester les 14 types d\'écrans disponibles : QCM, Vrai/Faux, Réponse courte, Curseur, Puzzle, Place le pin\'s, Buzzer, Dessin, Sondage, Échelles, Nuage de mots et Question ouverte.',
             timer: 0, pointsMult: 0, mediaType: 'none', mediaUrl: ''
           },
@@ -1600,12 +1638,13 @@
           <!-- Media Block -->
           <div class="glass-light rounded-2xl p-3.5 space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <span class="text-xs font-bold text-slate-300">🎬 Média (Image, YouTube, Audio MP3)</span>
+              <span class="text-xs font-bold text-slate-300">🎬 Média (Image, YouTube, Vidéo MP4, Audio MP3)</span>
               <div class="flex items-center gap-2">
                 <select class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-900 border border-white/15" onchange="updateQField('mediaType', this.value); renderStudioEditor();">
                   <option value="none" ${q.mediaType==='none'?'selected':''}>Aucun média</option>
                   <option value="image" ${q.mediaType==='image'?'selected':''}>Image (URL ou fichier)</option>
                   <option value="youtube" ${q.mediaType==='youtube'?'selected':''}>Vidéo YouTube</option>
+                  <option value="video" ${q.mediaType==='video'?'selected':''}>Vidéo MP4 (URL)</option>
                   <option value="audio" ${q.mediaType==='audio'?'selected':''}>Audio MP3 (URL)</option>
                 </select>
                 <label class="text-xs px-2.5 py-1.5 rounded-lg bg-fuchsia-600/30 hover:bg-fuchsia-600/50 cursor-pointer font-bold">
@@ -2075,6 +2114,7 @@
         if (q.type === 'buzzer') {
           if (hostBuzzerWinner) return;
           hostBuzzerWinner = p.id;
+          pauseHostMediaForBuzzer();
           playSFX('buzz');
           broadcastToPlayers({ type: 'buzzer_locked', winnerName: p.name, winnerAvatar: p.avatar, winnerId: p.id });
           renderHostBuzzerOverlay();
@@ -2205,6 +2245,8 @@
       hostHiddenItems = new Set();
       hostAwardedDrawings = new Set();
       hostBuzzerWinner = null;
+      hostYtQuestionState = null;
+      hostBuzzerPausedMedia = { mediaEls: [], ytQuestion: false, ytAmbient: false, bgSynth: false };
       hostQStartTime = Date.now();
       Object.values(hostPlayers).forEach(p => { p.activeJokers = { x2: false, shield: false }; p.lastDelta = 0; p.lastCorrect = false; });
 
@@ -2218,6 +2260,7 @@
       hostTimeLeft = q.timer || 0;
       if (hostTimeLeft > 0) {
         hostTimer = setInterval(() => {
+          if (hostBuzzerWinner) return; // Chronomètre en pause tant qu'un joueur a buzzé
           hostTimeLeft--;
           const el = document.getElementById('host-timer-val');
           if (el) el.textContent = hostTimeLeft;
@@ -2246,12 +2289,81 @@
     function renderHostMedia(q) {
       if (!q.mediaUrl || q.mediaType === 'none' || q.type === 'pin') return '';
       if (q.mediaType === 'image') return `<img src="${escapeHTML(q.mediaUrl)}" class="max-h-56 rounded-2xl mx-auto shadow-lg object-contain" />`;
-      if (q.mediaType === 'audio') return `<audio src="${escapeHTML(q.mediaUrl)}" controls autoplay class="mx-auto"></audio>`;
+      if (q.mediaType === 'audio') return `<audio id="host-media-audio" src="${escapeHTML(q.mediaUrl)}" controls autoplay class="mx-auto"></audio>`;
+      if (q.mediaType === 'video') return `<video id="host-media-video" src="${escapeHTML(q.mediaUrl)}" controls autoplay playsinline class="w-full max-w-lg max-h-64 rounded-2xl mx-auto shadow-lg bg-black"></video>`;
       if (q.mediaType === 'youtube') {
         const ytId = extractYoutubeId(q.mediaUrl);
-        if (ytId) return `<iframe class="w-full max-w-lg aspect-video rounded-2xl mx-auto" src="https://www.youtube.com/embed/${ytId}?autoplay=1" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
+        if (ytId) return `<iframe id="host-media-yt" onload="initHostYoutubeBridge(this)" class="w-full max-w-lg aspect-video rounded-2xl mx-auto" src="${buildYoutubeEmbedUrl(ytId)}" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
       }
       return '';
+    }
+
+    // ==================== BUZZER MEDIA PAUSE / RESUME (v4.4) ====================
+    function pauseHostMediaForBuzzer() {
+      hostBuzzerPausedMedia = { mediaEls: [], ytQuestion: false, ytAmbient: false, bgSynth: false };
+
+      // 1. Mettre en pause tout <audio> ou <video> en cours sur la scène Hôte (garde la position exacte)
+      const stage = document.getElementById('host-stage');
+      if (stage) {
+        stage.querySelectorAll('audio, video').forEach((el) => {
+          if (!el.paused && !el.ended) {
+            try { el.pause(); } catch (e) {}
+            hostBuzzerPausedMedia.mediaEls.push(el);
+          }
+        });
+      }
+
+      // 2. Mettre en pause la vidéo YouTube de la question (si présente)
+      const qYt = document.getElementById('host-media-yt');
+      if (qYt) {
+        sendYoutubeCommand(qYt, 'pauseVideo');
+        // Reprendre au relancement sauf si YouTube a explicitement indiqué terminée (0), en pause manuelle (2) ou jamais démarrée (-1)
+        if (hostYtQuestionState !== 0 && hostYtQuestionState !== 2 && hostYtQuestionState !== -1) {
+          hostBuzzerPausedMedia.ytQuestion = true;
+        }
+      }
+
+      // 3. Mettre en pause la musique d'ambiance YouTube (si active)
+      const ambYt = document.getElementById('host-yt-ambient-iframe');
+      if (ambYt && !hostMuted) {
+        sendYoutubeCommand(ambYt, 'pauseVideo');
+        hostBuzzerPausedMedia.ytAmbient = true;
+      }
+
+      // 4. Mettre en pause la musique synthétisée de secours (si active)
+      if (bgMusicInterval) {
+        clearInterval(bgMusicInterval);
+        bgMusicInterval = null;
+        hostBuzzerPausedMedia.bgSynth = true;
+      }
+    }
+
+    function resumeHostMediaAfterBuzzer() {
+      // 1. Reprendre les <audio> / <video> exactement à leur position d'arrêt
+      (hostBuzzerPausedMedia.mediaEls || []).forEach((el) => {
+        if (el && el.isConnected && !el.ended) {
+          try { el.play().catch(() => {}); } catch (e) {}
+        }
+      });
+
+      // 2. Reprendre la vidéo YouTube de la question exactement au même endroit
+      if (hostBuzzerPausedMedia.ytQuestion) {
+        const qYt = document.getElementById('host-media-yt');
+        if (qYt) sendYoutubeCommand(qYt, 'playVideo');
+      }
+
+      // 3. Reprendre la musique d'ambiance YouTube au même endroit (si non muet)
+      if (hostBuzzerPausedMedia.ytAmbient && !hostMuted) {
+        const ambYt = document.getElementById('host-yt-ambient-iframe');
+        if (ambYt) sendYoutubeCommand(ambYt, 'playVideo');
+      }
+
+      // 4. Reprendre la musique synthétisée (si non muet)
+      if (hostBuzzerPausedMedia.bgSynth && !hostMuted && hostPhase === 'question') {
+        startBgMusic('question');
+      }
+
+      hostBuzzerPausedMedia = { mediaEls: [], ytQuestion: false, ytAmbient: false, bgSynth: false };
     }
 
     function renderHostQuestionStage(q) {
@@ -2311,14 +2423,19 @@
       const zone = document.getElementById('host-buzzer-zone');
       const p = hostPlayers[hostBuzzerWinner];
       if (!zone || !p) return;
+      const hasPausedMedia = (hostBuzzerPausedMedia.mediaEls && hostBuzzerPausedMedia.mediaEls.length > 0)
+        || hostBuzzerPausedMedia.ytQuestion
+        || hostBuzzerPausedMedia.ytAmbient
+        || hostBuzzerPausedMedia.bgSynth;
       zone.innerHTML = `
         <div class="animate-pop space-y-4">
           <div class="text-7xl">${p.avatar}</div>
           <div class="text-4xl font-black text-amber-300">${escapeHTML(p.name)} a buzzé !</div>
+          ${hasPausedMedia ? `<div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-xs font-bold">⏸️ Média / musique en pause — reprendra au même endroit si vous relancez</div>` : ''}
           <div class="flex flex-wrap justify-center gap-3 pt-4">
             <button onclick="resolveBuzzer(true)" class="px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black btn-3d">✅ Bonne réponse (+points)</button>
             <button onclick="resolveBuzzer(false)" class="px-5 py-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-black btn-3d">❌ Mauvaise réponse (rouvrir)</button>
-            <button onclick="resetBuzzer()" class="px-5 py-3 rounded-xl glass-light hover:bg-white/20 font-bold">🔄 Réinitialiser</button>
+            <button onclick="resetBuzzer()" class="px-5 py-3 rounded-xl glass-light hover:bg-white/20 font-bold">🔄 Relancer le buzzer</button>
           </div>
         </div>
       `;
@@ -2352,6 +2469,7 @@
     window.resetBuzzer = () => {
       hostBuzzerWinner = null;
       broadcastToPlayers({ type: 'buzzer_unlocked' });
+      resumeHostMediaAfterBuzzer();
       const zone = document.getElementById('host-buzzer-zone');
       if (zone) zone.innerHTML = `<div class="text-6xl mb-3">🚨</div><p class="text-xl font-extrabold text-slate-200">Buzzer rouvert ! En attente...</p>`;
     };
@@ -2440,6 +2558,12 @@
 
     window.finishCurrentQuestion = () => {
       if (hostTimer) { clearInterval(hostTimer); hostTimer = null; }
+      hostBuzzerWinner = null;
+      hostYtQuestionState = null;
+      if (hostBuzzerPausedMedia.ytAmbient && !hostMuted) {
+        sendYoutubeCommand(document.getElementById('host-yt-ambient-iframe'), 'playVideo');
+      }
+      hostBuzzerPausedMedia = { mediaEls: [], ytQuestion: false, ytAmbient: false, bgSynth: false };
       stopBgMusic(false); // garde la musique YouTube en boucle si active
       const q = hostQuiz.questions[hostQIdx];
 
@@ -2712,6 +2836,9 @@
 
     window.quitHostToDashboard = () => {
       closeHostQrModal();
+      hostBuzzerWinner = null;
+      hostYtQuestionState = null;
+      hostBuzzerPausedMedia = { mediaEls: [], ytQuestion: false, ytAmbient: false, bgSynth: false };
       if (hostTimer) clearInterval(hostTimer);
       stopBgMusic(true);
       if (hostPeer) { try { hostPeer.destroy(); } catch(e){} hostPeer = null; }
