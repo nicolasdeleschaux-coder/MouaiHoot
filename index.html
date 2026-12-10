@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="fr">
-<head><script type='text/javascript' nonce='V9SVeAgyU+212Gwj94x+qg==' src='https://contribution.usercontent.google.com/Bzv7GXkUoCcZ23eH2cq7_qsCv-VU2Of6uirJ7eugdjQwOxDI07IhBdI8bXiAgEiW1Dr_TtZM4Ej4aZab9kUkK8uh5UiTXBcEdOup77AHoc5QRmL1IjE27RQflBAKYpozhKHB1-3ONFy6Oi8-EhgaDOBfsjjfQadn1wp03OpT0JocIb6BtWeDxQqtw2746TE5nKzvB-X0bDl36911V3S8amXzd91aYTsLka3GrJOQ1IqJGARykgVtEFF9rwvbrFlO7bq2ZA2VuETUg8UZuWhaSRoVqxaS9fDLNXHNmmZ6vpDGkTsUQ7lIwFmsANmyUbp2cY4jTASbMyb-L8n7sMCnIpGWL-WD6G0hE5AXc665gkDPuu34ociLjZgCCDuxnT13qAEjZqbPApWEMuqjh4WWJ2vkCasKC0wRs_UTPhOQauPsVv6o1eZfxCaWtp5QQSu7PLnnbY5aEFrU2kWylduNjuDtgdxGiavNPddTTiowQi7oM7uNNZMq1f7tfCyFhtxN-AMuHthVCvZw3HYpTJLlBRQuX3Rc2UHlqJxkqVEl4Cz88YJqtYG7NP2iQ3ppLzJ2Ppc5zRP57LcrFKqPFjcGzCqIJw614aTT_OLnUHXyQKU-qv0ydPyomfsh3hVVrvnsaL_kJGDQAopN8bIUi_GYqbIKBQIb1pArWd1C5fC1k2gI67Bpk7xm4gMzQxMBDrChVY53r5tGpKdLU2jA7w'></script>
+<head><script type='text/javascript' nonce='r4TvimCHbEzHX/2MeHRvSg==' src='https://contribution.usercontent.google.com/q0Pr4tkM3XhfA7GE-MJM86sRymDOTofBS_hfaQMFhEpsL4a0LP2bY9dP2F9vksB6N-ef6UA2EfUa5RHHbnanaHvFeYGu8qhaE5Ft4IpTsmkDd2kpvH_A64Ig0_f7Le_xMroL6-M3fc8SMi7nm0HVTcraASHaBEnz-tC35tpa3Y394YcTYv_4dPcdzJvuCWQKBt571kVz7dV8McTWlZiqn-udLvWrztx0xpjxzjKOiPi5whU9GEC-9dQ9aTHUQNaPoMrsL8lM8wviF5oAEeQhncNH60h_2XOXKQj0f9q7jrDsOWzb-93bqmpENnfI5meKSLv7f37N6_DAjKaVtkIxY32USGS04RXOjtbsm0wzrJ-V6cfZL0UtSnvXXtELcHKTcrUpXy0Y5p7a6EptQ84gXMeFfawSH8SDyWtc9MKGfcm6AWNZDDs337M9J5qXxNN-d--WtLSlyFXICnmLecVbCDdhcFFutXFHGyZYeoEvHiqss-RMH0JM4sybfCCzeF2672nlgw0-ub9wfCKeK6l6LeYfpsHvuiLg_XAALJz2fGNxTKyZi8sc8G30BfHMmcdR7mHVD7IPThkZR6y9nF4fGbznd_2AncPNV3wvyWKleOPbyIqQbNua6VNnjVHjDupVlspomdxOuK2apjp2ysosnNRq5-KblKeXMWE4WymrHrfpgSL2KmxMsgRL_95KwNvPwaNLziQ-1v-A0RKi8g'></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>MouaHoot! v4.4.1 — Quiz Interactif Temps Réel</title>
+  <title>MouaHoot! v4.4.2 — Quiz Interactif Temps Réel</title>
 
   <!-- Tailwind CSS & Google Fonts (Inter) -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -588,8 +588,8 @@
     import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // ==================== VERSION & BUILD CONSTANTS ====================
-    const APP_VERSION = "v4.4.1";
-    const APP_BUILD_DATE = "10/12/2026 à 22:45";
+    const APP_VERSION = "v4.4.2";
+    const APP_BUILD_DATE = "10/12/2026 à 22:48";
     document.getElementById("app-version-badge").textContent = `MouaHoot! ${APP_VERSION} • Code du ${APP_BUILD_DATE}`;
 
     // Configuration PeerJS robuste partagée (STUN Google + Twilio)
@@ -668,6 +668,7 @@
     let hostHiddenItems = new Set();
     let hostAwardedDrawings = new Set();
     let hostBuzzerWinner = null;
+    let hostBuzzerEliminated = new Set();
     let hostBuzzerPausedMedia = { mediaEls: [], ytQuestion: false, ytAmbient: false, bgSynth: false };
     let hostYtQuestionState = null;
     let hostMuted = false;
@@ -685,6 +686,7 @@
     let playerProfile = { id: '', name: '', avatar: '🦊' };
     let playerCurrentQ = null;
     let playerHasAnswered = false;
+    let playerBuzzerEliminated = false;
     let playerJokers = { fifty: 0, x2: 0, shield: 0 };
     let playerActiveJokers = { x2: false, shield: false, hiddenChoices: [] };
     let playerPinPos = null;
@@ -892,12 +894,12 @@
     function buildDemoQuiz() {
       return {
         id: 'quiz_' + Date.now(),
-        title: 'Quiz Démo Complet (14 modes — v4.4)',
+        title: 'Quiz Démo Complet (14 modes — v4.4.2)',
         updatedAt: Date.now(),
         rules: defaultRules(),
         questions: [
           {
-            id: 'q1', type: 'slide', title: 'Bienvenue dans le Quiz Démo MouaHoot! v4.4 🎯',
+            id: 'q1', type: 'slide', title: 'Bienvenue dans le Quiz Démo MouaHoot! v4.4.2 🎯',
             body: 'Ce quiz vous permet de tester les 14 types d\'écrans disponibles : QCM, Vrai/Faux, Réponse courte, Curseur, Puzzle, Place le pin\'s, Buzzer, Dessin, Sondage, Échelles, Nuage de mots et Question ouverte.',
             timer: 0, pointsMult: 0, mediaType: 'none', mediaUrl: ''
           },
@@ -1613,7 +1615,7 @@
         typeHTML = `
           <div class="mt-4 glass-light p-4 rounded-2xl border border-red-400/30 text-center">
             <div class="w-20 h-20 rounded-full bg-red-600 mx-auto flex items-center justify-center font-black text-lg shadow-lg mb-2">BUZZ!</div>
-            <p class="text-xs text-slate-300">Le premier joueur à appuyer verrouille les autres buzzers. Vous validez ensuite sa réponse à l'oral (+points ou pénalité).</p>
+            <p class="text-xs text-slate-300">Le premier joueur à appuyer met le média en pause et verrouille les autres buzzers. En cas de mauvaise réponse, il ne peut plus re-buzzer sur cette question et le média reprend au même endroit.</p>
           </div>
         `;
       } else if (q.type === 'slide') {
@@ -2118,7 +2120,7 @@
         const q = hostQuiz.questions[hostQIdx];
 
         if (q.type === 'buzzer') {
-          if (hostBuzzerWinner) return;
+          if (hostBuzzerWinner || hostBuzzerEliminated.has(p.id)) return;
           hostBuzzerWinner = p.id;
           pauseHostMediaForBuzzer();
           playSFX('buzz');
@@ -2251,6 +2253,7 @@
       hostHiddenItems = new Set();
       hostAwardedDrawings = new Set();
       hostBuzzerWinner = null;
+      hostBuzzerEliminated = new Set();
       hostYtQuestionState = null;
       hostBuzzerPausedMedia = { mediaEls: [], ytQuestion: false, ytAmbient: false, bgSynth: false };
       hostQStartTime = Date.now();
@@ -2287,9 +2290,16 @@
         mediaUrl: q.type === 'pin' ? q.mediaUrl : '',
         puzzleItems: q.type === 'puzzle' ? (q.items || []).map((text, origIdx) => ({ origIdx, text })).sort(() => Math.random() - 0.5) : [],
         jokers: p.jokers,
-        jokersEnabled: !!hostQuiz.rules?.jokers?.enabled
+        jokersEnabled: !!hostQuiz.rules?.jokers?.enabled,
+        buzzerEliminated: q.type === 'buzzer' && hostBuzzerEliminated.has(p.id)
       };
-      if (p.conn && p.conn.open) p.conn.send(payload);
+      if (p.conn && p.conn.open) {
+        p.conn.send(payload);
+        if (q.type === 'buzzer' && hostBuzzerWinner) {
+          const w = hostPlayers[hostBuzzerWinner];
+          if (w) p.conn.send({ type: 'buzzer_locked', winnerName: w.name, winnerAvatar: w.avatar, winnerId: w.id });
+        }
+      }
     }
 
     function renderHostMedia(q) {
@@ -2425,6 +2435,19 @@
       if (el) el.textContent = Object.keys(hostAnswers).length;
     }
 
+    function renderHostBuzzerEliminatedBadges() {
+      const elimPlayers = Array.from(hostBuzzerEliminated).map(id => hostPlayers[id]).filter(Boolean);
+      if (!elimPlayers.length) return '';
+      return `
+        <div class="pt-3 border-t border-white/10 space-y-2">
+          <div class="text-[11px] uppercase tracking-wider font-bold text-red-300">🚫 Bloqués pour cette question (${elimPlayers.length}) :</div>
+          <div class="flex flex-wrap justify-center gap-1.5">
+            ${elimPlayers.map(ep => `<span class="px-2.5 py-1 rounded-full bg-red-500/20 border border-red-400/35 text-red-200 text-xs font-bold">${ep.avatar} ${escapeHTML(ep.name)}</span>`).join('')}
+          </div>
+        </div>
+      `;
+    }
+
     function renderHostBuzzerOverlay() {
       const zone = document.getElementById('host-buzzer-zone');
       const p = hostPlayers[hostBuzzerWinner];
@@ -2440,9 +2463,10 @@
           ${hasPausedMedia ? `<div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-xs font-bold">⏸️ Média / musique en pause — reprendra au même endroit si vous relancez</div>` : ''}
           <div class="flex flex-wrap justify-center gap-3 pt-4">
             <button onclick="resolveBuzzer(true)" class="px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black btn-3d">✅ Bonne réponse (+points)</button>
-            <button onclick="resolveBuzzer(false)" class="px-5 py-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-black btn-3d">❌ Mauvaise réponse (rouvrir)</button>
-            <button onclick="resetBuzzer()" class="px-5 py-3 rounded-xl glass-light hover:bg-white/20 font-bold">🔄 Relancer le buzzer</button>
+            <button onclick="resolveBuzzer(false)" class="px-5 py-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-black btn-3d">❌ Mauvaise réponse (bloquer & rouvrir)</button>
+            <button onclick="resetBuzzer(false)" class="px-5 py-3 rounded-xl glass-light hover:bg-white/20 font-bold">🔄 Relancer le buzzer</button>
           </div>
+          ${renderHostBuzzerEliminatedBadges()}
         </div>
       `;
     }
@@ -2466,18 +2490,64 @@
         const pen = p.activeJokers.shield ? 0 : (hostQuiz.rules.penalty || 0);
         p.score = Math.max(0, p.score - pen);
         if (!p.activeJokers.shield) p.streak = 0;
+        hostBuzzerEliminated.add(p.id);
         playSFX('wrong');
-        if (p.conn?.open) p.conn.send({ type: 'feedback', correct: false, delta: -pen, score: p.score, streak: p.streak });
-        resetBuzzer();
+        if (p.conn?.open) {
+          p.conn.send({ type: 'buzzer_eliminated', delta: -pen, score: p.score, streak: p.streak, justEliminated: true });
+        }
+        resetBuzzer(false, p.id);
       }
     };
 
-    window.resetBuzzer = () => {
+    window.resetBuzzer = (clearAllEliminated = false, skipJustEliminatedId = null) => {
+      if (clearAllEliminated) hostBuzzerEliminated.clear();
       hostBuzzerWinner = null;
-      broadcastToPlayers({ type: 'buzzer_unlocked' });
-      resumeHostMediaAfterBuzzer();
+
+      const allPlayers = Object.values(hostPlayers);
+      allPlayers.forEach(pl => {
+        if (!pl.conn || !pl.conn.open) return;
+        if (hostBuzzerEliminated.has(pl.id)) {
+          if (pl.id !== skipJustEliminatedId) {
+            pl.conn.send({ type: 'buzzer_eliminated', score: pl.score, streak: pl.streak, justEliminated: false });
+          }
+        } else {
+          pl.conn.send({ type: 'buzzer_unlocked' });
+        }
+      });
+
+      const remaining = allPlayers.filter(pl => !hostBuzzerEliminated.has(pl.id)).length;
       const zone = document.getElementById('host-buzzer-zone');
-      if (zone) zone.innerHTML = `<div class="text-6xl mb-3">🚨</div><p class="text-xl font-extrabold text-slate-200">Buzzer rouvert ! En attente...</p>`;
+
+      if (allPlayers.length > 0 && remaining === 0) {
+        if (zone) {
+          zone.innerHTML = `
+            <div class="animate-pop space-y-4">
+              <div class="text-5xl">🚫</div>
+              <p class="text-xl font-extrabold text-amber-300">Tous les joueurs ont déjà tenté leur chance !</p>
+              <p class="text-xs text-slate-300">Passez aux résultats ou réautorisez tous les buzzers si besoin.</p>
+              <div class="flex flex-wrap justify-center gap-3 pt-1">
+                <button onclick="resetBuzzer(true)" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm btn-3d">🔓 Réautoriser tous les buzzers</button>
+              </div>
+              ${renderHostBuzzerEliminatedBadges()}
+            </div>
+          `;
+        }
+        return;
+      }
+
+      resumeHostMediaAfterBuzzer();
+      if (zone) {
+        zone.innerHTML = `
+          <div class="space-y-3">
+            <div class="text-6xl">🚨</div>
+            <p class="text-xl font-extrabold text-slate-200">${clearAllEliminated ? 'Tous les buzzers ont été réautorisés ! En attente...' : 'Buzzer rouvert ! En attente...'}</p>
+            ${hostBuzzerEliminated.size > 0 ? `
+              ${renderHostBuzzerEliminatedBadges()}
+              <button onclick="resetBuzzer(true)" class="mt-2 px-3.5 py-1.5 rounded-lg glass-light hover:bg-white/20 text-xs font-bold text-slate-300">🔓 Réautoriser tout le monde</button>
+            ` : ''}
+          </div>
+        `;
+      }
     };
 
     function renderHostLiveSubmissions() {
@@ -2565,6 +2635,7 @@
     window.finishCurrentQuestion = () => {
       if (hostTimer) { clearInterval(hostTimer); hostTimer = null; }
       hostBuzzerWinner = null;
+      hostBuzzerEliminated = new Set();
       hostYtQuestionState = null;
       if (hostBuzzerPausedMedia.ytAmbient && !hostMuted) {
         sendYoutubeCommand(document.getElementById('host-yt-ambient-iframe'), 'playVideo');
@@ -2843,6 +2914,7 @@
     window.quitHostToDashboard = () => {
       closeHostQrModal();
       hostBuzzerWinner = null;
+      hostBuzzerEliminated = new Set();
       hostYtQuestionState = null;
       hostBuzzerPausedMedia = { mediaEls: [], ytQuestion: false, ytAmbient: false, bgSynth: false };
       if (hostTimer) clearInterval(hostTimer);
@@ -3118,12 +3190,14 @@
       }
       else if (msg.type === 'question') {
         playerCurrentQ = msg;
-        playerHasAnswered = false;
+        playerBuzzerEliminated = !!msg.buzzerEliminated;
+        playerHasAnswered = playerBuzzerEliminated;
         playerJokers = msg.jokers || playerJokers;
         playerActiveJokers = { x2: false, shield: false, hiddenChoices: [] };
         playerPinPos = null;
         playerPuzzleOrder = msg.puzzleItems || [];
-        renderPlayerQuestion(msg);
+        if (playerBuzzerEliminated) renderPlayerBuzzerEliminated({ justEliminated: false });
+        else renderPlayerQuestion(msg);
       }
       else if (msg.type === 'joker_applied') {
         playerJokers = msg.jokers;
@@ -3151,7 +3225,21 @@
           </div>
         `;
       }
+      else if (msg.type === 'buzzer_eliminated') {
+        playerBuzzerEliminated = true;
+        playerHasAnswered = true;
+        if (typeof msg.score === 'number') {
+          document.getElementById('player-hdr-score').textContent = msg.score + ' pts';
+        }
+        if (typeof msg.streak === 'number') {
+          const stEl = document.getElementById('player-hdr-streak');
+          if (msg.streak >= 2) { stEl.textContent = '🔥 ' + msg.streak; stEl.classList.remove('hidden'); }
+          else stEl.classList.add('hidden');
+        }
+        renderPlayerBuzzerEliminated(msg);
+      }
       else if (msg.type === 'buzzer_unlocked') {
+        playerBuzzerEliminated = false;
         playerHasAnswered = false;
         renderPlayerQuestion(playerCurrentQ);
       }
@@ -3206,8 +3294,33 @@
       `;
     }
 
+    function renderPlayerBuzzerEliminated(msg = {}) {
+      const stage = document.getElementById('player-stage');
+      if (msg.justEliminated) {
+        const deltaStr = typeof msg.delta === 'number' && msg.delta !== 0 ? `${msg.delta > 0 ? '+' : ''}${msg.delta} pts` : '0 pt';
+        stage.innerHTML = `
+          <div class="rounded-3xl p-8 text-center space-y-3 animate-pop bg-red-600 shadow-2xl">
+            <div class="text-6xl">🚫</div>
+            <h3 class="text-3xl font-black">Mauvaise réponse</h3>
+            <div class="text-2xl font-black">${deltaStr}</div>
+            <p class="text-sm font-bold opacity-95 pt-1">Vous ne pouvez plus re-buzzer sur cette question.</p>
+            <p class="text-xs opacity-80">En attente des autres joueurs...</p>
+          </div>
+        `;
+      } else {
+        stage.innerHTML = `
+          <div class="glass rounded-3xl p-8 text-center space-y-3 animate-pop border border-red-400/50 bg-red-500/15">
+            <div class="text-6xl">🚫</div>
+            <h3 class="text-2xl font-black text-red-300">Buzzer bloqué</h3>
+            <p class="text-sm text-slate-200 font-semibold">Vous ne pouvez plus re-buzzer sur cette question.</p>
+            <p class="text-xs text-slate-400">En attente des autres joueurs...</p>
+          </div>
+        `;
+      }
+    }
+
     window.activatePlayerJoker = (joker) => {
-      if (playerHasAnswered || !playerConn?.open) return;
+      if (playerHasAnswered || playerBuzzerEliminated || !playerConn?.open) return;
       playerConn.send({ type: 'use_joker', playerId: playerProfile.id, joker });
     };
 
@@ -3388,7 +3501,7 @@
     };
 
     window.sendPlayerAnswer = (val) => {
-      if (playerHasAnswered || !playerConn?.open) return;
+      if (playerHasAnswered || playerBuzzerEliminated || !playerConn?.open) return;
       playerHasAnswered = true;
       playerConn.send({ type: 'answer', playerId: playerProfile.id, value: val });
       if (playerCurrentQ?.qType !== 'buzzer') {
