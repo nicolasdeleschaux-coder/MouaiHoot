@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="fr">
-<head><script type='text/javascript' nonce='r4TvimCHbEzHX/2MeHRvSg==' src='https://contribution.usercontent.google.com/q0Pr4tkM3XhfA7GE-MJM86sRymDOTofBS_hfaQMFhEpsL4a0LP2bY9dP2F9vksB6N-ef6UA2EfUa5RHHbnanaHvFeYGu8qhaE5Ft4IpTsmkDd2kpvH_A64Ig0_f7Le_xMroL6-M3fc8SMi7nm0HVTcraASHaBEnz-tC35tpa3Y394YcTYv_4dPcdzJvuCWQKBt571kVz7dV8McTWlZiqn-udLvWrztx0xpjxzjKOiPi5whU9GEC-9dQ9aTHUQNaPoMrsL8lM8wviF5oAEeQhncNH60h_2XOXKQj0f9q7jrDsOWzb-93bqmpENnfI5meKSLv7f37N6_DAjKaVtkIxY32USGS04RXOjtbsm0wzrJ-V6cfZL0UtSnvXXtELcHKTcrUpXy0Y5p7a6EptQ84gXMeFfawSH8SDyWtc9MKGfcm6AWNZDDs337M9J5qXxNN-d--WtLSlyFXICnmLecVbCDdhcFFutXFHGyZYeoEvHiqss-RMH0JM4sybfCCzeF2672nlgw0-ub9wfCKeK6l6LeYfpsHvuiLg_XAALJz2fGNxTKyZi8sc8G30BfHMmcdR7mHVD7IPThkZR6y9nF4fGbznd_2AncPNV3wvyWKleOPbyIqQbNua6VNnjVHjDupVlspomdxOuK2apjp2ysosnNRq5-KblKeXMWE4WymrHrfpgSL2KmxMsgRL_95KwNvPwaNLziQ-1v-A0RKi8g'></script>
+<head><script type='text/javascript' nonce='avhzff65CbD6FizofnBi/w==' src='https://contribution.usercontent.google.com/7HEIU3mfd-I8gb9bC7-OM20bgjvdN7OWyyFsTB8PIP-SkqabFfLDtjmCpknGOV4uCXd-XGHFldPsPeitlOlLhETh6Pf5m6lTFiaic2zhzZhqzgj4dJMFcg3YL9JYowgIzDLf9BFQlLCeITtzoM3oSo7Eg1aLODx_Gue-755yLusOe3rNKnphLob4etWCqQKBMQeGiAsF__hQzt8fVd0hhBFWDvbr0WupS3OtsH3OLPP2Zsk1gQ9pbh-sR_W_jxHXWTIudkSvYI9ugLH7CyaC1OpJrMsbahsO1pGLoRuQFnO7X07GTg4l-k2JF31Xh6argAxP9TybZPG9UX5dmF4K-JbARvWKqA6k3XLgbN8kNfahGzQ11rjIcTBkJf25XyGN9HwlG2zgxpXzCqYE8QUNuQ1QuEGfHaisNWu4M90U2L00XuNsKLMPqKa05YhuERKpuLA8161MrQcEqE_XKxgoPZdjA9usDq1qCNfygPzBgt7zJ9kssULKjS6MX6yIWTkifK9Q-LHI4_5V2oAVhjrZKtbu6OHevxZXRHSNtx5j0D9jTj589o-d7VvY_JzAtI_RxTzLjBgj0LLKAwl0qpsZG6XhMKog9a00YOYYOKk-NIFNbjuNYdMLJ7jU22N8KeYpPuoL51sxviOOYgZTzkrfllILUGQnZS45-Gt1ciJsy0LbFzHku1vyzAG2HTWon6SljhOM0_ftLa15J0pjWg'></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>MouaHoot! v4.4.2 — Quiz Interactif Temps Réel</title>
+  <title>MouaHoot! v4.4.3 — Quiz Interactif Temps Réel</title>
 
   <!-- Tailwind CSS & Google Fonts (Inter) -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -588,8 +588,8 @@
     import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // ==================== VERSION & BUILD CONSTANTS ====================
-    const APP_VERSION = "v4.4.2";
-    const APP_BUILD_DATE = "10/12/2026 à 22:48";
+    const APP_VERSION = "v4.4.3";
+    const APP_BUILD_DATE = "10/12/2026 à 23:02";
     document.getElementById("app-version-badge").textContent = `MouaHoot! ${APP_VERSION} • Code du ${APP_BUILD_DATE}`;
 
     // Configuration PeerJS robuste partagée (STUN Google + Twilio)
@@ -658,9 +658,12 @@
     let hostPeer = null;
     let hostPin = null;
     let hostQuiz = null;
-    let hostPhase = 'lobby'; // lobby | question | results | leaderboard | podium
+    const QUESTION_PREVIEW_SECONDS = 5;
+    let hostPhase = 'lobby'; // lobby | preview | question | results | leaderboard | podium
     let hostQIdx = 0;
     let hostTimer = null;
+    let hostPreviewTimer = null;
+    let hostPreviewLeft = 0;
     let hostTimeLeft = 0;
     let hostQStartTime = 0;
     let hostPlayers = {};
@@ -687,6 +690,7 @@
     let playerCurrentQ = null;
     let playerHasAnswered = false;
     let playerBuzzerEliminated = false;
+    let playerPreviewTimer = null;
     let playerJokers = { fifty: 0, x2: 0, shield: 0 };
     let playerActiveJokers = { x2: false, shield: false, hiddenChoices: [] };
     let playerPinPos = null;
@@ -791,7 +795,7 @@
 
     function startBgMusic(mode = 'lobby') {
       if (hostMuted) { stopBgMusic(true); return; }
-      const q = hostPhase === 'question' ? hostQuiz?.questions?.[hostQIdx] : null;
+      const q = (hostPhase === 'question' || hostPhase === 'preview') ? hostQuiz?.questions?.[hostQIdx] : null;
       const qHasSoundMedia = q && (q.mediaType === 'audio' || q.mediaType === 'video' || q.mediaType === 'youtube') && q.mediaUrl;
       if (qHasSoundMedia) {
         stopBgMusic(true);
@@ -822,7 +826,7 @@
       document.getElementById('host-mute-btn').textContent = hostMuted ? '🔇 Muet' : '🔊 Son';
       if (hostMuted) stopBgMusic(true);
       else if (hostPhase === 'lobby') startBgMusic('lobby');
-      else if (hostPhase === 'question') startBgMusic('question');
+      else if (hostPhase === 'question' || hostPhase === 'preview') startBgMusic('question');
       else if (extractYoutubeId(hostQuiz?.rules?.ambientYoutubeUrl)) startBgMusic('lobby');
     };
 
@@ -894,12 +898,12 @@
     function buildDemoQuiz() {
       return {
         id: 'quiz_' + Date.now(),
-        title: 'Quiz Démo Complet (14 modes — v4.4.2)',
+        title: 'Quiz Démo Complet (14 modes — v4.4.3)',
         updatedAt: Date.now(),
         rules: defaultRules(),
         questions: [
           {
-            id: 'q1', type: 'slide', title: 'Bienvenue dans le Quiz Démo MouaHoot! v4.4.2 🎯',
+            id: 'q1', type: 'slide', title: 'Bienvenue dans le Quiz Démo MouaHoot! v4.4.3 🎯',
             body: 'Ce quiz vous permet de tester les 14 types d\'écrans disponibles : QCM, Vrai/Faux, Réponse courte, Curseur, Puzzle, Place le pin\'s, Buzzer, Dessin, Sondage, Échelles, Nuage de mots et Question ouverte.',
             timer: 0, pointsMult: 0, mediaType: 'none', mediaUrl: ''
           },
@@ -2092,6 +2096,7 @@
           phase: hostPhase
         });
         if (hostPhase === 'lobby') renderHostLobbyPlayers();
+        else if (hostPhase === 'preview') sendQuestionPreviewToPlayer(p);
         else if (hostPhase === 'question' && !hostAnswers[p.id]) sendCurrentQuestionToPlayer(p);
       }
       else if (msg.type === 'use_joker') {
@@ -2246,20 +2251,73 @@
       launchHostQuestion();
     };
 
-    function launchHostQuestion() {
+    function clearHostPreviewTimer() {
+      if (hostPreviewTimer) {
+        clearInterval(hostPreviewTimer);
+        hostPreviewTimer = null;
+      }
+    }
+
+    function sendQuestionPreviewToPlayer(p) {
+      const q = hostQuiz.questions[hostQIdx];
+      if (!q || !p.conn || !p.conn.open) return;
+      p.conn.send({
+        type: 'question_preview',
+        qType: q.type,
+        typeLabel: TYPE_LABELS[q.type] || q.type,
+        title: q.title || '',
+        secondsLeft: Math.max(1, hostPreviewLeft || QUESTION_PREVIEW_SECONDS),
+        totalSeconds: QUESTION_PREVIEW_SECONDS,
+        qNum: hostQIdx + 1,
+        qTotal: hostQuiz.questions.length
+      });
+    }
+
+    function renderHostQuestionPreview(q) {
+      const stage = document.getElementById('host-stage');
+      const pct = Math.max(0, Math.min(100, (hostPreviewLeft / QUESTION_PREVIEW_SECONDS) * 100));
+      stage.innerHTML = `
+        <div class="w-full max-w-4xl mx-auto text-center space-y-8 animate-pop py-6">
+          <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-fuchsia-500/20 border border-fuchsia-400/40 text-fuchsia-200 text-sm font-extrabold">
+            <span>${TYPE_LABELS[q.type] || q.type}</span>
+            <span class="opacity-50">•</span>
+            <span>Écran ${hostQIdx + 1} / ${hostQuiz.questions.length}</span>
+          </div>
+
+          <div class="glass rounded-3xl p-8 sm:p-12 shadow-2xl border border-white/15">
+            <h2 class="text-3xl sm:text-5xl font-black leading-tight text-white">${escapeHTML(q.title || 'Préparez-vous !')}</h2>
+          </div>
+
+          <div class="max-w-md mx-auto space-y-3">
+            <div class="flex items-center justify-center gap-3">
+              <span class="text-sm font-bold text-slate-300">Les réponses / actions arrivent dans</span>
+              <span id="host-preview-count" class="w-11 h-11 rounded-full bg-gradient-to-br from-cyan-400 to-fuchsia-500 text-slate-950 font-black text-xl inline-flex items-center justify-center shadow-lg">${hostPreviewLeft}</span>
+            </div>
+            <div class="w-full h-3 rounded-full bg-slate-800/90 overflow-hidden border border-white/10">
+              <div id="host-preview-bar" style="width:${pct}%" class="h-full bg-gradient-to-r from-cyan-400 via-fuchsia-400 to-purple-500 transition-all duration-700 ease-linear"></div>
+            </div>
+          </div>
+
+          <div>
+            <button type="button" onclick="revealHostQuestionActions()" class="px-5 py-2.5 rounded-xl glass-light hover:bg-white/20 text-xs font-bold text-slate-300">
+              Afficher les réponses maintenant ▶
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    window.revealHostQuestionActions = () => {
+      clearHostPreviewTimer();
+      if (!hostQuiz || !hostQuiz.questions[hostQIdx]) return;
+      if (hostPhase === 'question') return;
+
       const q = hostQuiz.questions[hostQIdx];
       hostPhase = 'question';
-      hostAnswers = {};
-      hostHiddenItems = new Set();
-      hostAwardedDrawings = new Set();
-      hostBuzzerWinner = null;
-      hostBuzzerEliminated = new Set();
-      hostYtQuestionState = null;
-      hostBuzzerPausedMedia = { mediaEls: [], ytQuestion: false, ytAmbient: false, bgSynth: false };
       hostQStartTime = Date.now();
-      Object.values(hostPlayers).forEach(p => { p.activeJokers = { x2: false, shield: false }; p.lastDelta = 0; p.lastCorrect = false; });
 
-      document.getElementById('host-q-progress').textContent = `Écran ${hostQIdx + 1} / ${hostQuiz.questions.length}`;
+      const qHasSoundMedia = (q.mediaType === 'audio' || q.mediaType === 'video' || q.mediaType === 'youtube') && q.mediaUrl;
+      if (q.type !== 'slide' && !qHasSoundMedia) playSFX('reveal');
       startBgMusic('question');
 
       Object.values(hostPlayers).forEach(p => sendCurrentQuestionToPlayer(p));
@@ -2277,6 +2335,50 @@
           if (hostTimeLeft <= 0) finishCurrentQuestion();
         }, 1000);
       }
+    };
+
+    function launchHostQuestion() {
+      const q = hostQuiz.questions[hostQIdx];
+      clearHostPreviewTimer();
+      if (hostTimer) { clearInterval(hostTimer); hostTimer = null; }
+      hostAnswers = {};
+      hostHiddenItems = new Set();
+      hostAwardedDrawings = new Set();
+      hostBuzzerWinner = null;
+      hostBuzzerEliminated = new Set();
+      hostYtQuestionState = null;
+      hostBuzzerPausedMedia = { mediaEls: [], ytQuestion: false, ytAmbient: false, bgSynth: false };
+      Object.values(hostPlayers).forEach(p => { p.activeJokers = { x2: false, shield: false }; p.lastDelta = 0; p.lastCorrect = false; });
+
+      document.getElementById('host-q-progress').textContent = `Écran ${hostQIdx + 1} / ${hostQuiz.questions.length}`;
+
+      // Les diapositives d'information n'ont pas de réponses : affichage immédiat
+      if (q.type === 'slide') {
+        hostPhase = 'preview';
+        revealHostQuestionActions();
+        return;
+      }
+
+      // Phase de lecture de la question pendant 5 secondes (Présentateur + Joueurs)
+      hostPhase = 'preview';
+      hostPreviewLeft = QUESTION_PREVIEW_SECONDS;
+      startBgMusic('question');
+
+      Object.values(hostPlayers).forEach(p => sendQuestionPreviewToPlayer(p));
+      renderHostQuestionPreview(q);
+
+      hostPreviewTimer = setInterval(() => {
+        hostPreviewLeft--;
+        if (hostPreviewLeft > 0) {
+          const cntEl = document.getElementById('host-preview-count');
+          const barEl = document.getElementById('host-preview-bar');
+          if (cntEl) cntEl.textContent = hostPreviewLeft;
+          if (barEl) barEl.style.width = `${(hostPreviewLeft / QUESTION_PREVIEW_SECONDS) * 100}%`;
+          if (hostPreviewLeft <= 3) playSFX('tick');
+        } else {
+          revealHostQuestionActions();
+        }
+      }, 1000);
     }
 
     function sendCurrentQuestionToPlayer(p) {
@@ -2633,6 +2735,7 @@
     }
 
     window.finishCurrentQuestion = () => {
+      clearHostPreviewTimer();
       if (hostTimer) { clearInterval(hostTimer); hostTimer = null; }
       hostBuzzerWinner = null;
       hostBuzzerEliminated = new Set();
@@ -2912,6 +3015,7 @@
     };
 
     window.quitHostToDashboard = () => {
+      clearHostPreviewTimer();
       closeHostQrModal();
       hostBuzzerWinner = null;
       hostBuzzerEliminated = new Set();
@@ -2943,6 +3047,13 @@
       if (playerConnectTimeout) {
         clearTimeout(playerConnectTimeout);
         playerConnectTimeout = null;
+      }
+    }
+
+    function clearPlayerPreviewTimer() {
+      if (playerPreviewTimer) {
+        clearInterval(playerPreviewTimer);
+        playerPreviewTimer = null;
       }
     }
 
@@ -3126,6 +3237,7 @@
 
         playerConn.on('close', () => {
           clearPlayerConnectTimeout();
+          clearPlayerPreviewTimer();
           if (!playerIsConnected) {
             resetPlayerJoinButton('La connexion a été fermée avant l\'entrée dans la salle. Vérifiez le code PIN et réessayez.');
             return;
@@ -3184,11 +3296,48 @@
         `;
       }
       else if (msg.type === 'kicked') {
+        clearPlayerPreviewTimer();
         playerIsConnected = false;
         showToast('Vous avez été expulsé de la salle.', 'error');
         showView('view-home');
       }
+      else if (msg.type === 'question_preview') {
+        clearPlayerPreviewTimer();
+        playerCurrentQ = null;
+        playerHasAnswered = true;
+        playerBuzzerEliminated = false;
+        const totalSec = Math.max(1, Number(msg.totalSeconds) || 5);
+        let secLeft = Math.max(1, Number(msg.secondsLeft) || totalSec);
+        const pct = Math.max(0, Math.min(100, (secLeft / totalSec) * 100));
+        document.getElementById('player-stage').innerHTML = `
+          <div class="glass rounded-3xl p-6 sm:p-8 text-center space-y-5 animate-pop border border-fuchsia-400/35">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-fuchsia-500/20 text-fuchsia-200 text-xs font-extrabold">
+              <span>${escapeHTML(msg.typeLabel || '')}</span>
+              ${msg.qNum && msg.qTotal ? `<span class="opacity-50">•</span><span>${msg.qNum}/${msg.qTotal}</span>` : ''}
+            </div>
+            <h3 class="text-xl sm:text-2xl font-black leading-snug text-white">${escapeHTML(msg.title || "Lisez la question sur l'écran principal !")}</h3>
+            <div class="space-y-2.5 pt-2">
+              <div class="flex items-center justify-center gap-2">
+                <span class="text-xs font-bold text-slate-300">Préparez-vous...</span>
+                <span id="p-preview-count" class="w-9 h-9 rounded-full bg-gradient-to-br from-cyan-400 to-fuchsia-500 text-slate-950 font-black text-lg inline-flex items-center justify-center">${secLeft}</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-slate-800/90 overflow-hidden border border-white/10">
+                <div id="p-preview-bar" style="width:${pct}%" class="h-full bg-gradient-to-r from-cyan-400 via-fuchsia-400 to-purple-500 transition-all duration-700 ease-linear"></div>
+              </div>
+              <p class="text-[11px] text-cyan-300 font-semibold">Les réponses / actions arrivent...</p>
+            </div>
+          </div>
+        `;
+        playerPreviewTimer = setInterval(() => {
+          secLeft = Math.max(1, secLeft - 1);
+          const cntEl = document.getElementById('p-preview-count');
+          const barEl = document.getElementById('p-preview-bar');
+          if (cntEl) cntEl.textContent = secLeft;
+          if (barEl) barEl.style.width = `${(secLeft / totalSec) * 100}%`;
+        }, 1000);
+      }
       else if (msg.type === 'question') {
+        clearPlayerPreviewTimer();
         playerCurrentQ = msg;
         playerBuzzerEliminated = !!msg.buzzerEliminated;
         playerHasAnswered = playerBuzzerEliminated;
@@ -3244,6 +3393,7 @@
         renderPlayerQuestion(playerCurrentQ);
       }
       else if (msg.type === 'feedback') {
+        clearPlayerPreviewTimer();
         document.getElementById('player-hdr-score').textContent = msg.score + ' pts';
         const stEl = document.getElementById('player-hdr-streak');
         if (msg.streak >= 2) { stEl.textContent = '🔥 ' + msg.streak; stEl.classList.remove('hidden'); }
@@ -3258,6 +3408,7 @@
         `;
       }
       else if (msg.type === 'game_over') {
+        clearPlayerPreviewTimer();
         const idx = (msg.leaderboard || []).findIndex(x => x.id === playerProfile.id);
         const me = msg.leaderboard[idx];
         document.getElementById('player-stage').innerHTML = `
