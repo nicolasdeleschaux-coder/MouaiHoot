@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="fr">
-<head><script type='text/javascript' nonce='6NUCYi+f6liGdpJQx2R+Tg==' src='https://contribution.usercontent.google.com/mpthxXisjtnQgJT__WcbfPdbg-PUjgT5MyMnTXJ5lFJXmnSLDxJhQK3uTOkMA3C7hV3irl18gSfhJno2oLWhDkuaEZOcISwYKPKImFj8rdwTCoOdYOzkr0L2ouHqRT3GiOJ60FQb6ZwVymwJtQncouAtMeLX2yYskYpUYVO549LPmmc0hXlib0JCanV2mzIRZm3yYt6CTR9eBp2qtrVLcnAViR0jFNK-5kHuArDlNVM25KT5Kuy-E4xKw4L1TjLRzY_tp1ABNcpOZEB4VYnWA566vCyJh0GcB6NVtFqjvXiQUzwCBuAZpuzfIKciIFDl-LqzJ4ED7ZW2Foc11EUFoC2aGwWK1qDrvERvPjWD73AX5oDblfvPvNSqtECNBlhqdssmjfZ7f0cSSSD7Sn7UNBzHx0tFcmEUEYeTQTlL7pMqa7TMiloWP1fFYjWx8136Ect990hOOYLA4u5TB6LgASJM5K-lqkyCcteAYddZl-WUJeDe7uiNm42x4-U7s54W7owfIeNDRSNyRYnHTvS3i_4WBztYYA2ckqd3QhmKsd0c27bIqnThzbAbUGBvXr4uuPFfj01IKhdLens1LfAhttiW3xQDsSv5HlCUD1jlf9zNqi_C0pxbCdJmC5eNHSNaJ447oWnVHo4O8QjD8AxFfbuOAidSPHwwbbBYnKkq20KYNbp0f5mBT4fF6giIpPAn6JOTbEfpCHuUZJyQ8w'></script>
+<head><script type='text/javascript' nonce='V9SVeAgyU+212Gwj94x+qg==' src='https://contribution.usercontent.google.com/Bzv7GXkUoCcZ23eH2cq7_qsCv-VU2Of6uirJ7eugdjQwOxDI07IhBdI8bXiAgEiW1Dr_TtZM4Ej4aZab9kUkK8uh5UiTXBcEdOup77AHoc5QRmL1IjE27RQflBAKYpozhKHB1-3ONFy6Oi8-EhgaDOBfsjjfQadn1wp03OpT0JocIb6BtWeDxQqtw2746TE5nKzvB-X0bDl36911V3S8amXzd91aYTsLka3GrJOQ1IqJGARykgVtEFF9rwvbrFlO7bq2ZA2VuETUg8UZuWhaSRoVqxaS9fDLNXHNmmZ6vpDGkTsUQ7lIwFmsANmyUbp2cY4jTASbMyb-L8n7sMCnIpGWL-WD6G0hE5AXc665gkDPuu34ociLjZgCCDuxnT13qAEjZqbPApWEMuqjh4WWJ2vkCasKC0wRs_UTPhOQauPsVv6o1eZfxCaWtp5QQSu7PLnnbY5aEFrU2kWylduNjuDtgdxGiavNPddTTiowQi7oM7uNNZMq1f7tfCyFhtxN-AMuHthVCvZw3HYpTJLlBRQuX3Rc2UHlqJxkqVEl4Cz88YJqtYG7NP2iQ3ppLzJ2Ppc5zRP57LcrFKqPFjcGzCqIJw614aTT_OLnUHXyQKU-qv0ydPyomfsh3hVVrvnsaL_kJGDQAopN8bIUi_GYqbIKBQIb1pArWd1C5fC1k2gI67Bpk7xm4gMzQxMBDrChVY53r5tGpKdLU2jA7w'></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>MouaHoot! v4.4 — Quiz Interactif Temps Réel</title>
+  <title>MouaHoot! v4.4.1 — Quiz Interactif Temps Réel</title>
 
   <!-- Tailwind CSS & Google Fonts (Inter) -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -588,8 +588,8 @@
     import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // ==================== VERSION & BUILD CONSTANTS ====================
-    const APP_VERSION = "v4.4";
-    const APP_BUILD_DATE = "10/12/2026 à 22:37";
+    const APP_VERSION = "v4.4.1";
+    const APP_BUILD_DATE = "10/12/2026 à 22:45";
     document.getElementById("app-version-badge").textContent = `MouaHoot! ${APP_VERSION} • Code du ${APP_BUILD_DATE}`;
 
     // Configuration PeerJS robuste partagée (STUN Google + Twilio)
@@ -1388,6 +1388,9 @@
       renderStudioEditor();
       renderStudioSettings();
     }
+    window.renderStudioList = renderStudioList;
+    window.renderStudioEditor = renderStudioEditor;
+    window.renderStudioSettings = renderStudioSettings;
 
     function renderStudioList() {
       const list = document.getElementById('studio-q-list');
@@ -1654,9 +1657,12 @@
               </div>
             </div>
             ${q.mediaType !== 'none' ? `
-              <input type="text" value="${escapeHTML(q.mediaUrl || '')}" placeholder="Collez l'URL ici..."
-                class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-white/15 text-xs"
-                oninput="updateQField('mediaUrl', this.value)" />
+              <div class="space-y-1.5">
+                <label class="block text-[11px] font-bold text-cyan-300">🔗 Lien URL (${q.mediaType === 'youtube' ? 'YouTube' : q.mediaType === 'video' ? 'Vidéo .mp4' : q.mediaType === 'audio' ? 'Audio .mp3' : 'Image'}) :</label>
+                <input type="url" value="${escapeHTML(q.mediaUrl || '')}" placeholder="${q.mediaType === 'youtube' ? 'https://www.youtube.com/watch?v=...' : q.mediaType === 'video' ? 'https://exemple.com/extrait.mp4' : q.mediaType === 'audio' ? 'https://exemple.com/musique.mp3' : 'https://exemple.com/image.jpg'}"
+                  class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-cyan-400/40 focus:border-cyan-300 focus:outline-none text-xs"
+                  oninput="updateQField('mediaUrl', this.value)" />
+              </div>
               ${q.mediaType === 'image' && q.mediaUrl && q.type !== 'pin' ? `<img src="${escapeHTML(q.mediaUrl)}" class="max-h-40 rounded-xl mx-auto object-contain" />` : ''}
             ` : ''}
           </div>
