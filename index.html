@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>MouaHoot! v4.4.9 — Quiz Interactif Temps Réel</title>
+  <title>MouaHoot! v5.0 — Quiz Interactif Temps Réel</title>
 
   <!-- Tailwind CSS & Google Fonts (Inter) -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -176,7 +176,7 @@
             <p class="text-slate-300 text-sm mb-6">Aucun compte requis. Entrez le code PIN affiché sur l'écran principal ou scannez le QR code.</p>
           </div>
           <div class="space-y-3">
-            <input id="home-pin-input" type="text" inputmode="numeric" maxlength="6" placeholder="Code PIN à 6 chiffres"
+            <input id="home-pin-input" type="text" inputmode="numeric" maxlength="12" placeholder="Code PIN à 6 chiffres"
               onkeydown="if(event.key==='Enter') goToPlayerJoin()"
               class="w-full px-4 py-3.5 rounded-xl bg-slate-900/80 border border-slate-600 focus:border-cyan-400 focus:outline-none text-center text-xl font-black tracking-widest uppercase" />
             <button onclick="goToPlayerJoin()" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:brightness-110 font-extrabold text-white btn-3d">
@@ -575,6 +575,7 @@
           <span id="host-top-pin" class="text-cyan-300 tracking-widest">------</span>
         </button>
         <span id="host-q-progress" class="text-xs text-slate-300 font-semibold hidden">Question 1/1</span>
+        <span id="host-remote-badge" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-full bg-fuchsia-500/20 border border-fuchsia-400/50 text-fuchsia-200 text-xs font-extrabold animate-pop" title="Télécommande Présentateur connectée">🎛️ Télécommande</span>
       </div>
       <div class="flex items-center gap-2">
         <button id="host-mute-btn" onclick="toggleHostMute()" class="px-3 py-1.5 rounded-xl glass-light hover:bg-white/15 text-sm font-bold" title="Couper/Activer le son">🔊 Son</button>
@@ -607,6 +608,35 @@
     <!-- Player Dynamic Stage -->
     <main id="player-stage" class="flex-1 flex flex-col justify-start sm:justify-center pb-6">
       <!-- Join Form / Waiting / Question UI / Feedback / End rendered here -->
+    </main>
+  </section>
+
+  <!-- ==================== VIEW 7: SMARTPHONE REMOTE PRESENTER (v5.0) ==================== -->
+  <section id="view-remote" class="hidden min-h-screen flex flex-col p-3 sm:p-4 pb-10 max-w-lg mx-auto">
+    <header id="remote-header" class="glass px-3.5 py-2.5 rounded-2xl mb-3 sticky top-2 z-30 space-y-2 border border-fuchsia-400/40 shadow-xl">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+          <span class="font-black text-sm text-fuchsia-300 truncate">🎛️ Présentateur</span>
+          <span id="remote-pin-label" class="px-2 py-0.5 rounded-full bg-white/10 text-[11px] font-black text-cyan-300 tracking-wider shrink-0">------</span>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <span id="remote-progress-label" class="text-[11px] font-bold text-slate-300"></span>
+          <button type="button" onclick="confirmDisconnectRemote()" class="px-2.5 py-1 rounded-lg bg-red-500/20 hover:bg-red-500/35 text-red-200 text-xs font-extrabold" title="Déconnecter la télécommande">✕</button>
+        </div>
+      </div>
+      <div id="remote-quick-controls" class="hidden grid grid-cols-4 gap-1.5">
+        <button id="remote-mute-btn" type="button" onclick="sendRemoteCmd('toggle_mute')" class="py-1.5 rounded-xl glass-light hover:bg-white/20 text-xs font-extrabold">🔊 Son</button>
+        <button id="remote-reactions-btn" type="button" onclick="sendRemoteCmd('toggle_reactions')" class="py-1.5 rounded-xl glass-light hover:bg-white/20 text-xs font-extrabold">✨ Émojis</button>
+        <button id="remote-qr-btn" type="button" onclick="sendRemoteCmd('toggle_qr')" class="py-1.5 rounded-xl glass-light hover:bg-white/20 text-xs font-extrabold">📱 QR</button>
+        <button id="remote-outline-btn" type="button" onclick="toggleRemoteOutline()" class="py-1.5 rounded-xl glass-light hover:bg-white/20 text-xs font-extrabold">📋 Plan</button>
+      </div>
+    </header>
+
+    <div id="remote-outline-drawer" class="hidden glass rounded-2xl p-3 mb-3 border border-fuchsia-400/35 space-y-2 animate-pop"></div>
+
+    <main id="remote-stage" class="flex-1 flex flex-col gap-3 pb-6">
+      <!-- Remote Presenter controls rendered dynamically -->
     </main>
   </section>
 
@@ -648,8 +678,8 @@
     import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // ==================== VERSION & BUILD CONSTANTS ====================
-    const APP_VERSION = "v4.4.9";
-    const APP_BUILD_DATE = "11/12/2026 à 19:25";
+    const APP_VERSION = "v5.0";
+    const APP_BUILD_DATE = "11/12/2026 à 21:10";
     document.getElementById("app-version-badge").textContent = `MouaHoot! ${APP_VERSION} • Code du ${APP_BUILD_DATE}`;
 
     // Configuration PeerJS robuste partagée (STUN Google + Twilio)
@@ -756,6 +786,20 @@
     let hostAmbientYtActiveId = null;
     let hostNetStatusText = '🟡 Connexion au serveur...';
     let hostNetStatusClass = 'bg-amber-500/20 border-amber-400/40 text-amber-200';
+    const REMOTE_PRESENTER_SUFFIX = '999999';
+    let hostRemotes = new Set();
+    let hostQrModalOpen = false;
+    let hostDrawingLightboxOpen = false;
+
+    // Smartphone Remote Presenter State (v5.0)
+    let remotePeer = null;
+    let remoteConn = null;
+    let remoteConnectTimeout = null;
+    let remoteIsConnected = false;
+    let remotePin = '';
+    let remoteState = null;
+    let remoteOutlineOpen = false;
+    let lastRemoteRenderKey = '';
 
     // Live Player State
     let playerPeer = null;
@@ -918,6 +962,7 @@
         if (!explHasVideo && extractYoutubeId(hostQuiz?.rules?.ambientYoutubeUrl)) startBgMusic('lobby');
       }
       else if (extractYoutubeId(hostQuiz?.rules?.ambientYoutubeUrl)) startBgMusic('lobby');
+      syncHostRemotes();
     };
 
     window.toggleHostReactions = () => {
@@ -926,6 +971,7 @@
       if (btn) btn.textContent = hostReactionsEnabled ? '✨ Émojis' : '🚫 Émojis';
       if (!hostReactionsEnabled) clearHostReactionsLayer();
       showToast(hostReactionsEnabled ? 'Réactions émojis activées à l\'écran.' : 'Réactions émojis masquées.', 'info');
+      syncHostRemotes();
     };
 
     function clearHostReactionsLayer() {
@@ -1000,7 +1046,7 @@
     }
 
     window.showView = (viewId) => {
-      ['view-home', 'view-login', 'view-dashboard', 'view-studio', 'view-host', 'view-player'].forEach(id => {
+      ['view-home', 'view-login', 'view-dashboard', 'view-studio', 'view-host', 'view-player', 'view-remote'].forEach(id => {
         document.getElementById(id).classList.add('hidden');
       });
       document.getElementById(viewId).classList.remove('hidden');
@@ -1040,12 +1086,12 @@
     function buildDemoQuiz() {
       return {
         id: 'quiz_' + Date.now(),
-        title: 'Quiz Démo Complet (14 modes — v4.4.9)',
+        title: 'Quiz Démo Complet (14 modes — v5.0)',
         updatedAt: Date.now(),
         rules: defaultRules(),
         questions: [
           {
-            id: 'q1', type: 'slide', title: 'Bienvenue dans le Quiz Démo MouaHoot! v4.4.9 🎯',
+            id: 'q1', type: 'slide', title: 'Bienvenue dans le Quiz Démo MouaHoot! v5.0 🎯',
             body: 'Ce quiz vous permet de tester les 14 types d\'écrans disponibles : QCM, Vrai/Faux, Réponse courte, Curseur, Puzzle, Place le pin\'s, Buzzer, Dessin, Sondage, Échelles, Nuage de mots et Question ouverte.',
             timer: 0, pointsMult: 0, mediaType: 'none', mediaUrl: ''
           },
@@ -2869,6 +2915,10 @@
       hostPlayers = {};
       hostAnswers = {};
       hostPlayerLastReactionAt = {};
+      hostRemotes = new Set();
+      hostQrModalOpen = false;
+      hostDrawingLightboxOpen = false;
+      updateHostRemoteBadge();
       clearHostReactionsLayer();
       hostPhase = 'lobby';
       hostQIdx = 0;
@@ -2901,7 +2951,12 @@
           console.warn('Host conn error:', err);
         });
         conn.on('close', () => {
-          // Score conservé en mémoire pour permettre la reconnexion
+          if (hostRemotes.has(conn)) {
+            hostRemotes.delete(conn);
+            updateHostRemoteBadge();
+            showToast('Télécommande Présentateur déconnectée.', 'info');
+          }
+          // Score des joueurs conservé en mémoire pour permettre la reconnexion
         });
       });
 
@@ -3126,6 +3181,212 @@
         hostPlayerLastReactionAt[p.id] = now;
         spawnHostReactionEmoji(msg.emoji, p.name, p.avatar);
       }
+      else if (msg.type === 'remote_join') {
+        if (msg.secret !== REMOTE_PRESENTER_SUFFIX || !hostQuiz) return;
+        hostRemotes.add(conn);
+        updateHostRemoteBadge();
+        showToast('🎛️ Télécommande Présentateur connectée depuis un smartphone !', 'success');
+        try {
+          conn.send({ type: 'remote_connected', state: buildHostRemoteState() });
+        } catch (e) {}
+      }
+      else if (msg.type === 'remote_cmd') {
+        if (!hostRemotes.has(conn) || !hostQuiz) return;
+        handleHostRemoteCommand(msg.cmd, msg.payload || {});
+      }
+    }
+
+    function updateHostRemoteBadge() {
+      const badge = document.getElementById('host-remote-badge');
+      if (!badge) return;
+      const count = Array.from(hostRemotes).filter(c => c && c.open).length;
+      if (count > 0) {
+        badge.textContent = count > 1 ? `🎛️ ${count} Télécommandes` : '🎛️ Télécommande active';
+        badge.classList.remove('hidden');
+        badge.classList.add('inline-flex');
+      } else {
+        badge.classList.add('hidden');
+        badge.classList.remove('inline-flex');
+      }
+    }
+
+    function buildHostRemoteState() {
+      if (!hostQuiz) return null;
+      const q = hostQuiz.questions[hostQIdx] || null;
+      const nextQ = hostQuiz.questions[hostQIdx + 1] || null;
+      const allPlayers = Object.values(hostPlayers);
+      const ranked = [...allPlayers].sort((a, b) => b.score - a.score);
+
+      let buzzerState = null;
+      if (q && q.type === 'buzzer') {
+        const w = hostBuzzerWinner ? hostPlayers[hostBuzzerWinner] : null;
+        const elim = Array.from(hostBuzzerEliminated).map(id => hostPlayers[id]).filter(Boolean).map(p => ({ id: p.id, name: p.name, avatar: p.avatar }));
+        buzzerState = {
+          winner: w ? { id: w.id, name: w.name, avatar: w.avatar } : null,
+          eliminated: elim,
+          remainingCount: allPlayers.filter(p => !hostBuzzerEliminated.has(p.id)).length
+        };
+      }
+
+      let submissions = [];
+      if (q && ['wordcloud', 'open', 'drawing'].includes(q.type)) {
+        submissions = Object.values(hostAnswers)
+          .filter(a => !hostHiddenItems.has(a.playerId))
+          .map(a => {
+            const p = hostPlayers[a.playerId];
+            return {
+              playerId: a.playerId,
+              name: p?.name || 'Joueur',
+              avatar: p?.avatar || '🦊',
+              value: q.type === 'drawing' ? a.value : String(a.value || ''),
+              awarded: hostAwardedDrawings.has(a.playerId)
+            };
+          });
+      }
+
+      let resultsSummary = null;
+      if (q && hostPhase === 'results') {
+        if (q.type === 'qcm' || q.type === 'tf' || q.type === 'poll') {
+          const labels = q.type === 'tf' ? ['Vrai', 'Faux'] : (q.choices || []);
+          resultsSummary = {
+            kind: 'bars',
+            bars: labels.map((label, i) => ({
+              label,
+              count: Object.values(hostAnswers).filter(a => Number(a.value) === i).length,
+              isCorrect: q.type !== 'poll' && (q.correctIndices || []).includes(i)
+            }))
+          };
+        } else if (q.type === 'scale' || q.type === 'nps') {
+          const vals = Object.values(hostAnswers).map(a => Number(a.value));
+          const avg = vals.length ? (vals.reduce((s, v) => s + v, 0) / vals.length).toFixed(1) : '—';
+          resultsSummary = { kind: 'avg', avg };
+        } else if (q.type === 'puzzle') {
+          const exactCount = Object.values(hostAnswers).filter(a => (a.value || []).every((v, i) => v === i)).length;
+          const pct = Object.keys(hostAnswers).length ? Math.round((exactCount / Object.keys(hostAnswers).length) * 100) : 0;
+          resultsSummary = { kind: 'puzzle', exactPct: pct, items: q.items || [] };
+        }
+      }
+
+      let podiumState = null;
+      if (hostPhase === 'podium') {
+        const p1 = ranked[0], p2 = ranked[1], p3 = ranked[2];
+        let nextBtnLabel = '';
+        if (hostPodiumStep < 3 && p1) {
+          if (hostPodiumStep === 0 && p3) nextBtnLabel = 'Révéler la 3e place 🥉';
+          else if (hostPodiumStep < 2 && p2) nextBtnLabel = 'Révéler la 2e place 🥈';
+          else nextBtnLabel = 'Révéler le Grand Gagnant 🥇';
+        }
+        podiumState = {
+          step: hostPodiumStep,
+          nextBtnLabel,
+          top3: ranked.slice(0, 3).map(p => ({ id: p.id, name: p.name, avatar: p.avatar, score: p.score }))
+        };
+      }
+
+      return {
+        pin: hostPin,
+        quizTitle: hostQuiz.title || 'Quiz MouaHoot!',
+        phase: hostPhase,
+        qIdx: hostQIdx,
+        qTotal: hostQuiz.questions.length,
+        muted: hostMuted,
+        reactionsEnabled: hostReactionsEnabled,
+        qrModalOpen: hostQrModalOpen,
+        drawingLightboxOpen: hostDrawingLightboxOpen,
+        previewLeft: hostPreviewLeft,
+        previewTotal: hostPreviewTotal,
+        timeLeft: hostTimeLeft,
+        timerTotal: q?.timer || 0,
+        playerCount: allPlayers.length,
+        answeredCount: Object.keys(hostAnswers).length,
+        players: (hostPhase === 'lobby' ? allPlayers : ranked).map(p => ({
+          id: p.id, name: p.name, avatar: p.avatar, score: p.score, streak: p.streak
+        })),
+        top5: ranked.slice(0, 5).map(p => ({
+          id: p.id, name: p.name, avatar: p.avatar, score: p.score, streak: p.streak
+        })),
+        question: q ? {
+          type: q.type,
+          typeLabel: TYPE_LABELS[q.type] || q.type,
+          title: q.title || '',
+          body: q.type === 'slide' ? (q.body || '') : '',
+          correctSummary: getCorrectAnswerSummaryText(q),
+          hasExplanation: hasQuestionExplanation(q),
+          explanationTitle: (q.explanationTitle && q.explanationTitle.trim()) ? q.explanationTitle.trim() : 'Pour aller plus loin',
+          explanationText: q.explanationText || '',
+          manualValidation: !!q.manualValidation,
+          choices: q.choices || [],
+          correctIndices: q.correctIndices || []
+        } : null,
+        nextQuestion: nextQ ? {
+          num: hostQIdx + 2,
+          typeLabel: TYPE_LABELS[nextQ.type] || nextQ.type,
+          title: nextQ.title || ''
+        } : null,
+        buzzer: buzzerState,
+        submissions,
+        resultsSummary,
+        podium: podiumState,
+        outline: hostQuiz.questions.map((item, idx) => ({
+          idx,
+          typeLabel: TYPE_LABELS[item.type] || item.type,
+          title: item.title || 'Sans titre'
+        }))
+      };
+    }
+
+    function syncHostRemotes() {
+      if (!hostRemotes || hostRemotes.size === 0 || !hostQuiz) return;
+      const state = buildHostRemoteState();
+      if (!state) return;
+      hostRemotes.forEach(conn => {
+        if (conn && conn.open) {
+          try { conn.send({ type: 'remote_state', state }); } catch (e) {}
+        } else {
+          hostRemotes.delete(conn);
+        }
+      });
+      updateHostRemoteBadge();
+    }
+
+    function handleHostRemoteCommand(cmd, payload = {}) {
+      if (!hostQuiz) return;
+      if (cmd === 'start_game' && hostPhase === 'lobby') startGameFromLobby();
+      else if (cmd === 'reveal_actions' && hostPhase === 'preview') revealHostQuestionActions();
+      else if (cmd === 'finish_question' && hostPhase === 'question') finishCurrentQuestion();
+      else if (cmd === 'show_explanation' && hostPhase === 'results') showHostExplanation();
+      else if (cmd === 'return_results' && hostPhase === 'explanation') returnToHostResults();
+      else if (cmd === 'show_leaderboard' && (hostPhase === 'results' || hostPhase === 'explanation')) showHostLeaderboard();
+      else if (cmd === 'next_question' && (hostPhase === 'leaderboard' || hostPhase === 'results' || hostPhase === 'explanation')) nextHostQuestion();
+      else if (cmd === 'jump_question') {
+        const targetIdx = Number(payload.idx);
+        if (!isNaN(targetIdx) && targetIdx >= 0 && targetIdx < hostQuiz.questions.length) {
+          document.getElementById('host-lobby-rules-btn').classList.add('hidden');
+          document.getElementById('host-q-progress').classList.remove('hidden');
+          hostQIdx = targetIdx;
+          launchHostQuestion();
+        }
+      }
+      else if (cmd === 'reveal_podium' && hostPhase === 'podium') revealNextPodiumPlace();
+      else if (cmd === 'buzzer_resolve' && hostPhase === 'question' && hostBuzzerWinner) resolveBuzzer(!!payload.correct);
+      else if (cmd === 'buzzer_reset' && hostPhase === 'question') resetBuzzer(!!payload.clearAll);
+      else if (cmd === 'award_drawing' && payload.playerId) awardDrawingPoints(payload.playerId);
+      else if (cmd === 'moderate_item' && payload.playerId) moderateHostItem(payload.playerId);
+      else if (cmd === 'open_drawing_lightbox' && payload.playerId) {
+        const ans = hostAnswers[payload.playerId];
+        const pl = hostPlayers[payload.playerId];
+        if (ans && ans.value) openDrawingLightbox(pl?.name || 'Joueur', ans.value);
+      }
+      else if (cmd === 'close_drawing_lightbox') closeDrawingLightbox();
+      else if (cmd === 'kick_player' && payload.playerId) kickPlayer(payload.playerId);
+      else if (cmd === 'toggle_mute') toggleHostMute();
+      else if (cmd === 'toggle_reactions') toggleHostReactions();
+      else if (cmd === 'toggle_qr') {
+        if (hostQrModalOpen) closeHostQrModal();
+        else openHostQrModal();
+      }
+      else if (cmd === 'export_results_csv') exportResultsCSV();
+      else if (cmd === 'quit_session') quitHostToDashboard();
     }
 
     function renderHostLobby() {
@@ -3174,6 +3435,8 @@
       const m = document.getElementById('host-qr-modal');
       m.classList.remove('hidden');
       m.classList.add('flex');
+      hostQrModalOpen = true;
+      syncHostRemotes();
     };
 
     window.closeHostQrModal = () => {
@@ -3181,6 +3444,8 @@
       if (!m) return;
       m.classList.add('hidden');
       m.classList.remove('flex');
+      hostQrModalOpen = false;
+      syncHostRemotes();
     };
 
     window.copyHostJoinUrl = async () => {
@@ -3209,6 +3474,7 @@
           <span class="text-lg">${p.avatar}</span><span>${escapeHTML(p.name)}</span>
         </button>
       `).join('');
+      syncHostRemotes();
     }
 
     window.kickPlayer = (pid) => {
@@ -3317,6 +3583,7 @@
 
       if (hostTimer) clearInterval(hostTimer);
       hostTimeLeft = q.timer || 0;
+      syncHostRemotes();
       if (hostTimeLeft > 0) {
         hostTimer = setInterval(() => {
           if (hostBuzzerWinner) return; // Chronomètre en pause tant qu'un joueur a buzzé
@@ -3325,6 +3592,7 @@
           if (el) el.textContent = hostTimeLeft;
           if (hostTimeLeft <= 5 && hostTimeLeft > 0) playSFX('tick');
           if (hostTimeLeft <= 0) finishCurrentQuestion();
+          else syncHostRemotes();
         }, 1000);
       }
     };
@@ -3376,6 +3644,7 @@
 
       Object.values(hostPlayers).forEach(p => sendQuestionPreviewToPlayer(p));
       renderHostQuestionPreview(q);
+      syncHostRemotes();
 
       hostPreviewTimer = setInterval(() => {
         hostPreviewLeft--;
@@ -3385,6 +3654,7 @@
           if (cntEl) cntEl.textContent = hostPreviewLeft;
           if (barEl) barEl.style.width = `${(hostPreviewLeft / hostPreviewTotal) * 100}%`;
           if (hostPreviewLeft <= 3) playSFX('tick');
+          syncHostRemotes();
         } else {
           revealHostQuestionActions();
         }
@@ -3581,6 +3851,7 @@
     function updateHostAnswerCounter() {
       const el = document.getElementById('host-ans-count');
       if (el) el.textContent = Object.keys(hostAnswers).length;
+      syncHostRemotes();
     }
 
     function renderHostBuzzerEliminatedBadges() {
@@ -3617,6 +3888,7 @@
           ${renderHostBuzzerEliminatedBadges()}
         </div>
       `;
+      syncHostRemotes();
     }
 
     window.resolveBuzzer = (isCorrect) => {
@@ -3687,6 +3959,7 @@
             </div>
           `;
         }
+        syncHostRemotes();
         return;
       }
 
@@ -3703,6 +3976,7 @@
           </div>
         `;
       }
+      syncHostRemotes();
     };
 
     function renderHostLiveSubmissions() {
@@ -3748,16 +4022,20 @@
       }
     }
 
-    window.moderateHostItem = (pid) => { hostHiddenItems.add(pid); renderHostLiveSubmissions(); };
+    window.moderateHostItem = (pid) => { hostHiddenItems.add(pid); renderHostLiveSubmissions(); syncHostRemotes(); };
     window.openDrawingLightbox = (author, src) => {
       document.getElementById('lightbox-author').textContent = 'Dessin de ' + author;
       document.getElementById('lightbox-img').src = src;
       const lb = document.getElementById('drawing-lightbox');
       lb.classList.remove('hidden'); lb.classList.add('flex');
+      hostDrawingLightboxOpen = true;
+      syncHostRemotes();
     };
     window.closeDrawingLightbox = () => {
       const lb = document.getElementById('drawing-lightbox');
       lb.classList.add('hidden'); lb.classList.remove('flex');
+      hostDrawingLightboxOpen = false;
+      syncHostRemotes();
     };
 
     window.awardDrawingPoints = (pid) => {
@@ -3773,6 +4051,7 @@
       playSFX('correct');
       showToast(`+${pts} pts attribués à ${p.name} !`, 'success');
       renderHostLiveSubmissions();
+      syncHostRemotes();
     };
 
     // ==================== SCORING CALCULATION ====================
@@ -3964,6 +4243,7 @@
         </div>
       `;
       if (q.type === 'drawing' || q.type === 'wordcloud' || q.type === 'open') renderHostLiveSubmissions();
+      syncHostRemotes();
     }
 
     // ==================== POST-ANSWER EXPLANATION STAGE (v4.4.6) ====================
@@ -4070,6 +4350,7 @@
           </div>
         </div>
       `;
+      syncHostRemotes();
     };
 
     window.returnToHostResults = () => {
@@ -4113,6 +4394,7 @@
           </div>
         </div>
       `;
+      syncHostRemotes();
     };
 
     window.nextHostQuestion = () => {
@@ -4190,6 +4472,7 @@
           </div>
         </div>
       `;
+      syncHostRemotes();
     }
 
     window.exportResultsCSV = () => {
@@ -4204,6 +4487,11 @@
     };
 
     window.quitHostToDashboard = () => {
+      hostRemotes.forEach(c => {
+        if (c && c.open) { try { c.send({ type: 'remote_host_closed' }); } catch(e){} }
+      });
+      hostRemotes.clear();
+      updateHostRemoteBadge();
       clearHostPreviewTimer();
       clearHostReactionsLayer();
       closeHostQrModal();
@@ -4274,9 +4562,35 @@
       resetPlayerJoinButton('Connexion annulée. Vous pouvez réessayer.');
     };
 
+    function parseJoinPinInput(raw = '') {
+      const digits = String(raw || '').replace(/\D/g, '');
+      if (digits.length > 6 && digits.endsWith(REMOTE_PRESENTER_SUFFIX)) {
+        return { sessionPin: digits.slice(0, -REMOTE_PRESENTER_SUFFIX.length), isRemote: true };
+      }
+      return { sessionPin: digits.slice(0, 6), isRemote: false };
+    }
+
+    window.onPlayerPinInput = (val) => {
+      const parsed = parseJoinPinInput(val);
+      const btn = document.getElementById('p-join-btn');
+      if (!btn || btn.disabled) return;
+      if (parsed.isRemote && parsed.sessionPin.length >= 4) {
+        btn.textContent = '🎛️ Ouvrir le Mode Présentateur ▶';
+        btn.className = 'w-full py-4 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-purple-600 font-black text-lg btn-3d';
+      } else {
+        btn.textContent = 'Entrer dans la partie ▶';
+        btn.className = 'w-full py-4 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 font-black text-lg btn-3d';
+      }
+    };
+
     window.goToPlayerJoin = (prefillPin = '') => {
       const rawPin = prefillPin || document.getElementById('home-pin-input')?.value || '';
-      playerPin = String(rawPin).replace(/\D/g, '').slice(0, 6);
+      const parsed = parseJoinPinInput(rawPin);
+      if (parsed.isRemote && parsed.sessionPin.length >= 4) {
+        connectRemotePresenter(parsed.sessionPin);
+        return;
+      }
+      playerPin = parsed.sessionPin;
       showView('view-player');
       document.getElementById('player-header').classList.add('hidden');
       renderPlayerJoinForm();
@@ -4299,8 +4613,9 @@
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-300 mb-1">Code PIN (6 chiffres)</label>
-            <input id="p-pin" type="text" inputmode="numeric" maxlength="6" value="${escapeHTML(playerPin)}" placeholder="123456"
-              onkeydown="if(event.key==='Enter') document.getElementById('p-name').focus()"
+            <input id="p-pin" type="text" inputmode="numeric" maxlength="12" value="${escapeHTML(playerPin)}" placeholder="123456"
+              oninput="onPlayerPinInput(this.value)"
+              onkeydown="if(event.key==='Enter') { const p = parseJoinPinInput(this.value); if (p.isRemote) connectPlayerToHost(); else document.getElementById('p-name').focus(); }"
               class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-white/15 text-center text-2xl font-black tracking-widest" />
           </div>
           <div>
@@ -4362,7 +4677,12 @@
     window.connectPlayerToHost = (isReconnect = false) => {
       if (!isReconnect) {
         const rawPin = document.getElementById('p-pin')?.value || playerPin;
-        const cleanPin = String(rawPin).replace(/\D/g, '');
+        const parsed = parseJoinPinInput(rawPin);
+        if (parsed.isRemote && parsed.sessionPin.length >= 4) {
+          connectRemotePresenter(parsed.sessionPin);
+          return;
+        }
+        const cleanPin = parsed.sessionPin;
         const name = (document.getElementById('p-name')?.value || playerProfile.name || '').trim();
         if (cleanPin.length < 4 || !name) {
           showToast('Entrez un code PIN valide et un pseudo.', 'warn');
@@ -5081,6 +5401,620 @@
         `;
       }
     };
+
+    // ==================== SMARTPHONE REMOTE PRESENTER ENGINE (v5.0) ====================
+    window.parseJoinPinInput = parseJoinPinInput;
+
+    function clearRemoteConnectTimeout() {
+      if (remoteConnectTimeout) {
+        clearTimeout(remoteConnectTimeout);
+        remoteConnectTimeout = null;
+      }
+    }
+
+    function teardownRemotePeer() {
+      clearRemoteConnectTimeout();
+      remoteIsConnected = false;
+      if (remoteConn) { try { remoteConn.close(); } catch (e) {} remoteConn = null; }
+      if (remotePeer) { try { remotePeer.destroy(); } catch (e) {} remotePeer = null; }
+    }
+
+    window.connectRemotePresenter = (pinOverride = '') => {
+      const targetPin = String(pinOverride || remotePin || '').replace(/\D/g, '').slice(0, 6);
+      if (targetPin.length < 4) {
+        showToast('Code PIN de session invalide.', 'warn');
+        return;
+      }
+      remotePin = targetPin;
+      remoteState = null;
+      remoteOutlineOpen = false;
+      lastRemoteRenderKey = '';
+
+      showView('view-remote');
+      document.getElementById('remote-pin-label').textContent = 'PIN ' + remotePin;
+      document.getElementById('remote-progress-label').textContent = 'Connexion...';
+      document.getElementById('remote-quick-controls').classList.add('hidden');
+      document.getElementById('remote-outline-drawer').classList.add('hidden');
+
+      document.getElementById('remote-stage').innerHTML = `
+        <div class="glass rounded-3xl p-8 text-center space-y-4 animate-pop border border-fuchsia-400/35">
+          <div class="text-5xl animate-pulse">🎛️</div>
+          <h3 class="text-2xl font-black text-fuchsia-300">Mode Présentateur</h3>
+          <p class="text-sm text-slate-300">Connexion à l'écran PC diffuseur (salle <strong>${escapeHTML(remotePin)}</strong>)...</p>
+          <button type="button" onclick="disconnectRemoteToHome()" class="px-5 py-2.5 rounded-xl glass-light hover:bg-white/20 text-xs font-bold text-slate-300">✕ Annuler</button>
+        </div>
+      `;
+
+      teardownRemotePeer();
+
+      remoteConnectTimeout = setTimeout(() => {
+        if (!remoteIsConnected) {
+          teardownRemotePeer();
+          renderRemoteErrorState(`Impossible de joindre la salle ${remotePin} (délai dépassé). Vérifiez que le PC diffuseur affiche bien « 🟢 Salle en ligne » avec le code ${remotePin}.`);
+        }
+      }, 12000);
+
+      remotePeer = new Peer(PEER_CONFIG);
+
+      remotePeer.on('open', () => {
+        remoteConn = remotePeer.connect('mouahoot-' + remotePin, { reliable: true });
+
+        remoteConn.on('open', () => {
+          remoteConn.send({ type: 'remote_join', secret: REMOTE_PRESENTER_SUFFIX });
+        });
+
+        remoteConn.on('data', (msg) => {
+          if (msg.type === 'remote_connected') {
+            remoteIsConnected = true;
+            clearRemoteConnectTimeout();
+            remoteState = msg.state;
+            showToast('🎛️ Télécommande Présentateur connectée !', 'success');
+            document.getElementById('remote-quick-controls').classList.remove('hidden');
+            renderRemotePresenterUI(true);
+          } else if (msg.type === 'remote_state') {
+            remoteState = msg.state;
+            renderRemotePresenterUI(false);
+          } else if (msg.type === 'remote_host_closed') {
+            teardownRemotePeer();
+            showToast('Le PC diffuseur a fermé la partie.', 'info');
+            document.getElementById('remote-quick-controls').classList.add('hidden');
+            document.getElementById('remote-outline-drawer').classList.add('hidden');
+            document.getElementById('remote-progress-label').textContent = 'Terminée';
+            document.getElementById('remote-stage').innerHTML = `
+              <div class="glass rounded-3xl p-8 text-center space-y-4 animate-pop">
+                <div class="text-5xl">🏁</div>
+                <h3 class="text-2xl font-black text-white">Partie terminée</h3>
+                <p class="text-sm text-slate-300">La salle a été fermée sur le PC diffuseur.</p>
+                <button type="button" onclick="disconnectRemoteToHome()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-purple-600 font-black text-sm btn-3d">Retour à l'accueil</button>
+              </div>
+            `;
+          }
+        });
+
+        remoteConn.on('error', (err) => {
+          console.error('Remote conn error:', err);
+          if (!remoteIsConnected) {
+            teardownRemotePeer();
+            renderRemoteErrorState('Erreur de tunnel WebRTC avec le PC diffuseur. Vérifiez le Wi-Fi / 4G ou désactivez tout VPN.');
+          }
+        });
+
+        remoteConn.on('close', () => {
+          clearRemoteConnectTimeout();
+          const wasConnected = remoteIsConnected;
+          remoteIsConnected = false;
+          if (!wasConnected) {
+            renderRemoteErrorState(`La connexion à la salle ${remotePin} a été fermée avant la synchronisation. Vérifiez le code PIN.`);
+            return;
+          }
+          document.getElementById('remote-quick-controls').classList.add('hidden');
+          document.getElementById('remote-outline-drawer').classList.add('hidden');
+          document.getElementById('remote-progress-label').textContent = 'Déconnecté';
+          document.getElementById('remote-stage').innerHTML = `
+            <div class="glass rounded-3xl p-8 text-center space-y-4 animate-pop border border-amber-400/40">
+              <div class="text-5xl">📡</div>
+              <h3 class="text-2xl font-black text-amber-300">Télécommande déconnectée</h3>
+              <p class="text-sm text-slate-300">La partie continue sur le PC diffuseur. Reconnectez votre télécommande en un clic :</p>
+              <button type="button" onclick="connectRemotePresenter()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-purple-600 font-black text-base btn-3d">🔄 Reconnecter la télécommande</button>
+              <button type="button" onclick="disconnectRemoteToHome()" class="w-full py-2.5 rounded-xl glass-light font-bold text-xs text-slate-300">Retour à l'accueil</button>
+            </div>
+          `;
+        });
+      });
+
+      remotePeer.on('error', (err) => {
+        console.error('Remote peer error:', err);
+        if (!remoteIsConnected) {
+          teardownRemotePeer();
+          renderRemoteErrorState(`Impossible de trouver la salle ${remotePin}. Vérifiez le code PIN sur le PC diffuseur.`);
+        }
+      });
+    };
+
+    function renderRemoteErrorState(msg) {
+      document.getElementById('remote-quick-controls').classList.add('hidden');
+      document.getElementById('remote-progress-label').textContent = 'Erreur';
+      document.getElementById('remote-stage').innerHTML = `
+        <div class="glass rounded-3xl p-7 text-center space-y-4 animate-pop border border-red-400/40">
+          <div class="text-5xl">⚠️</div>
+          <h3 class="text-xl font-black text-red-300">Connexion impossible</h3>
+          <p class="text-xs text-slate-200 leading-relaxed">${escapeHTML(msg)}</p>
+          <button type="button" onclick="connectRemotePresenter()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-purple-600 font-black text-sm btn-3d">🔄 Réessayer</button>
+          <button type="button" onclick="disconnectRemoteToHome()" class="w-full py-2.5 rounded-xl glass-light font-bold text-xs text-slate-300">Retour à l'accueil</button>
+        </div>
+      `;
+    }
+
+    window.sendRemoteCmd = (cmd, payload = {}) => {
+      if (!remoteConn || !remoteConn.open) {
+        showToast('Télécommande non connectée.', 'warn');
+        return;
+      }
+      try {
+        remoteConn.send({ type: 'remote_cmd', cmd, payload });
+      } catch (e) {
+        showToast('Erreur d\'envoi vers le PC.', 'error');
+      }
+    };
+
+    window.toggleRemoteOutline = () => {
+      remoteOutlineOpen = !remoteOutlineOpen;
+      renderRemoteOutlineDrawer();
+    };
+
+    window.remoteJumpToQuestion = (idx) => {
+      remoteOutlineOpen = false;
+      renderRemoteOutlineDrawer();
+      sendRemoteCmd('jump_question', { idx });
+    };
+
+    window.remoteConfirmKick = (pid, name) => {
+      showConfirmModal('Expulser ce joueur ?', `Expulser « ${name} » de la partie en cours ?`, () => {
+        sendRemoteCmd('kick_player', { playerId: pid });
+      });
+    };
+
+    window.remoteConfirmQuitHost = () => {
+      showConfirmModal('Fermer la partie sur le PC ?', 'La salle sera fermée pour tous les joueurs et le PC retournera à Mes Quiz.', () => {
+        sendRemoteCmd('quit_session');
+      });
+    };
+
+    window.confirmDisconnectRemote = () => {
+      if (!remoteIsConnected) { disconnectRemoteToHome(); return; }
+      showConfirmModal('Quitter la télécommande ?', 'La partie restera ouverte sur le PC diffuseur. Vous pourrez vous reconnecter à tout moment avec le code + 999999.', disconnectRemoteToHome);
+    };
+
+    window.disconnectRemoteToHome = () => {
+      teardownRemotePeer();
+      remoteState = null;
+      remoteOutlineOpen = false;
+      lastRemoteRenderKey = '';
+      showView('view-home');
+    };
+
+    function renderRemoteOutlineDrawer() {
+      const drawer = document.getElementById('remote-outline-drawer');
+      const btn = document.getElementById('remote-outline-btn');
+      if (!drawer) return;
+      if (btn) {
+        btn.className = `py-1.5 rounded-xl text-xs font-extrabold ${remoteOutlineOpen ? 'bg-fuchsia-600 text-white' : 'glass-light hover:bg-white/20'}`;
+      }
+      if (!remoteOutlineOpen || !remoteState || !Array.isArray(remoteState.outline)) {
+        drawer.classList.add('hidden');
+        return;
+      }
+      drawer.classList.remove('hidden');
+      drawer.innerHTML = `
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-fuchsia-300">📋 Accès rapide aux écrans</span>
+          <button type="button" onclick="toggleRemoteOutline()" class="text-xs font-bold text-slate-400 hover:text-white">Fermer ✕</button>
+        </div>
+        <div class="max-h-60 overflow-y-auto space-y-1.5 pr-1">
+          ${remoteState.outline.map(item => {
+            const isCur = remoteState.phase !== 'lobby' && item.idx === remoteState.qIdx;
+            return `
+              <button type="button" onclick="remoteJumpToQuestion(${item.idx})"
+                class="w-full text-left px-3 py-2 rounded-xl border transition flex items-center justify-between gap-2 ${isCur ? 'bg-fuchsia-600/35 border-fuchsia-400 text-white' : 'glass-light border-transparent hover:bg-white/15 text-slate-200'}">
+                <div class="min-w-0">
+                  <div class="text-[10px] font-extrabold text-fuchsia-300">${item.idx + 1}. ${escapeHTML(item.typeLabel)}</div>
+                  <div class="text-xs font-bold truncate">${escapeHTML(item.title)}</div>
+                </div>
+                <span class="text-[11px] font-black shrink-0 ${isCur ? 'text-emerald-300' : 'text-slate-400'}">${isCur ? 'EN COURS' : '▶'}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function renderRemoteSubmissionsBlock(s) {
+      if (!s.question || !['wordcloud', 'open', 'drawing'].includes(s.question.type)) return '';
+      const subs = s.submissions || [];
+      if (!subs.length) {
+        return `<div class="glass rounded-2xl p-4 text-center text-xs text-slate-400">Aucune réponse reçue pour le moment...</div>`;
+      }
+      if (s.question.type === 'drawing') {
+        return `
+          <div class="glass rounded-2xl p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-cyan-300">✏️ Dessins reçus (${subs.length})</span>
+              ${s.drawingLightboxOpen ? `<button type="button" onclick="sendRemoteCmd('close_drawing_lightbox')" class="px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 text-[11px] font-black">Fermer zoom PC ✕</button>` : ''}
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              ${subs.map(sub => `
+                <div class="glass-light rounded-xl p-2 space-y-1.5">
+                  <img src="${sub.value}" alt="Dessin" onclick="sendRemoteCmd('open_drawing_lightbox', { playerId: '${sub.playerId}' })"
+                    class="w-full h-24 object-contain bg-white rounded-lg cursor-pointer" title="Afficher en grand sur le PC" />
+                  <div class="text-[11px] font-extrabold truncate">${sub.avatar} ${escapeHTML(sub.name)}</div>
+                  <div class="flex gap-1">
+                    ${s.question.manualValidation ? `
+                      <button type="button" onclick="sendRemoteCmd('award_drawing', { playerId: '${sub.playerId}' })" ${sub.awarded ? 'disabled' : ''}
+                        class="flex-1 py-1 rounded-lg text-[10px] font-black ${sub.awarded ? 'bg-emerald-500 text-slate-950' : 'bg-fuchsia-600 text-white'}">
+                        ${sub.awarded ? '✓ +Pts' : '+ Pts'}
+                      </button>` : ''}
+                    <button type="button" onclick="sendRemoteCmd('open_drawing_lightbox', { playerId: '${sub.playerId}' })" class="px-2 py-1 rounded-lg glass-light text-[10px] font-bold" title="Agrandir sur le PC">🔍</button>
+                    <button type="button" onclick="sendRemoteCmd('moderate_item', { playerId: '${sub.playerId}' })" class="px-2 py-1 rounded-lg bg-red-500/25 text-red-200 text-[10px] font-bold" title="Masquer">✕</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+      return `
+        <div class="glass rounded-2xl p-3.5 space-y-2">
+          <div class="text-xs font-extrabold uppercase tracking-wider text-cyan-300">💬 Réponses en direct (${subs.length})</div>
+          <div class="space-y-1.5 max-h-52 overflow-y-auto">
+            ${subs.map(sub => `
+              <div class="glass-light rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-white break-words">${escapeHTML(sub.value)}</div>
+                  <div class="text-[10px] text-slate-400">${sub.avatar} ${escapeHTML(sub.name)}</div>
+                </div>
+                <button type="button" onclick="sendRemoteCmd('moderate_item', { playerId: '${sub.playerId}' })" class="px-2 py-1 rounded-lg bg-red-500/25 text-red-200 text-[10px] font-bold shrink-0" title="Masquer sur le PC">✕</button>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderRemotePresenterUI(force = false) {
+      const s = remoteState;
+      if (!s) return;
+
+      // Mise à jour permanente de la barre supérieure
+      document.getElementById('remote-pin-label').textContent = 'PIN ' + s.pin;
+      document.getElementById('remote-progress-label').textContent = s.phase === 'lobby'
+        ? `Lobby • ${s.playerCount} j.`
+        : `${s.qIdx + 1}/${s.qTotal} • ${s.playerCount} j.`;
+
+      const muteBtn = document.getElementById('remote-mute-btn');
+      if (muteBtn) {
+        muteBtn.textContent = s.muted ? '🔇 Muet' : '🔊 Son';
+        muteBtn.className = `py-1.5 rounded-xl text-xs font-extrabold ${s.muted ? 'bg-red-500/30 text-red-200 border border-red-400/40' : 'glass-light hover:bg-white/20'}`;
+      }
+      const reactBtn = document.getElementById('remote-reactions-btn');
+      if (reactBtn) {
+        reactBtn.textContent = s.reactionsEnabled ? '✨ Émojis' : '🚫 Émojis';
+        reactBtn.className = `py-1.5 rounded-xl text-xs font-extrabold ${!s.reactionsEnabled ? 'bg-amber-500/25 text-amber-200 border border-amber-400/40' : 'glass-light hover:bg-white/20'}`;
+      }
+      const qrBtn = document.getElementById('remote-qr-btn');
+      if (qrBtn) {
+        qrBtn.className = `py-1.5 rounded-xl text-xs font-extrabold ${s.qrModalOpen ? 'bg-cyan-500 text-slate-950' : 'glass-light hover:bg-white/20'}`;
+      }
+      renderRemoteOutlineDrawer();
+
+      // Clé de rendu stable (ignore les simples ticks de 1s pour éviter de casser le scroll ou les clics)
+      const subSig = (s.submissions || []).map(x => `${x.playerId}:${x.awarded ? 1 : 0}`).join(',');
+      const playerSig = (s.players || []).map(p => `${p.id}:${p.score}`).join(',');
+      const renderKey = [
+        s.phase, s.qIdx, s.playerCount, s.answeredCount,
+        s.buzzer?.winner?.id || '', (s.buzzer?.eliminated || []).length,
+        s.podium?.step ?? '', s.drawingLightboxOpen ? 1 : 0, subSig, playerSig
+      ].join('|');
+
+      if (!force && renderKey === lastRemoteRenderKey) {
+        const tEl = document.getElementById('remote-timer-val');
+        if (tEl) tEl.textContent = s.timerTotal > 0 ? `${s.timeLeft}s` : '∞';
+        const pCnt = document.getElementById('remote-preview-count');
+        const pBar = document.getElementById('remote-preview-bar');
+        if (pCnt) pCnt.textContent = s.previewLeft;
+        if (pBar && s.previewTotal > 0) pBar.style.width = `${Math.max(0, Math.min(100, (s.previewLeft / s.previewTotal) * 100))}%`;
+        return;
+      }
+      lastRemoteRenderKey = renderKey;
+
+      const stage = document.getElementById('remote-stage');
+      const q = s.question;
+      const isLastQ = s.qIdx >= s.qTotal - 1;
+      const nextStepLabel = isLastQ ? 'Podium Final 🏆' : 'Classement Top 5 ▶';
+
+      const cheatSheetHTML = (q && q.correctSummary) ? `
+        <div class="px-3.5 py-2.5 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 text-left">
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-300">✅ Réponse attendue (visible uniquement sur votre téléphone)</div>
+          <div class="text-sm font-black text-white mt-0.5">${escapeHTML(q.correctSummary)}</div>
+        </div>
+      ` : '';
+
+      const nextQPreviewHTML = s.nextQuestion ? `
+        <div class="glass-light rounded-2xl px-3.5 py-2.5 text-left">
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">À suivre — Écran ${s.nextQuestion.num} (${escapeHTML(s.nextQuestion.typeLabel)})</div>
+          <div class="text-xs font-bold text-slate-200 truncate mt-0.5">${escapeHTML(s.nextQuestion.title)}</div>
+        </div>
+      ` : '';
+
+      // 1. LOBBY
+      if (s.phase === 'lobby') {
+        stage.innerHTML = `
+          <div class="glass rounded-3xl p-5 space-y-4 animate-pop">
+            <div class="text-center space-y-1">
+              <div class="text-xs font-extrabold uppercase tracking-wider text-fuchsia-300">Salle d'attente</div>
+              <h2 class="text-xl font-black text-white">${escapeHTML(s.quizTitle)}</h2>
+              <p class="text-xs text-slate-300">${s.qTotal} écran(s) • <strong class="text-cyan-300">${s.playerCount}</strong> joueur(s) connecté(s)</p>
+            </div>
+            <button type="button" onclick="sendRemoteCmd('start_game')" class="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 font-black text-lg text-slate-950 btn-3d">
+              Démarrer la partie ▶
+            </button>
+          </div>
+
+          <div class="glass rounded-3xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-slate-300">👥 Joueurs connectés (${s.playerCount})</span>
+              <span class="text-[10px] text-slate-400">Toucher pour expulser</span>
+            </div>
+            <div class="flex flex-wrap gap-2 min-h-[48px]">
+              ${s.players.map(p => `
+                <button type="button" onclick="remoteConfirmKick('${p.id}', '${escapeHTML(p.name).replace(/'/g, '&#39;')}')"
+                  class="px-3 py-1.5 rounded-xl glass-light hover:bg-red-500/30 font-bold text-xs flex items-center gap-1.5">
+                  <span>${p.avatar}</span><span>${escapeHTML(p.name)}</span>
+                </button>
+              `).join('') || '<p class="text-xs text-slate-400">En attente des joueurs...</p>'}
+            </div>
+          </div>
+
+          <button type="button" onclick="remoteConfirmQuitHost()" class="w-full py-2.5 rounded-xl bg-red-500/15 hover:bg-red-500/30 border border-red-400/30 text-red-200 text-xs font-bold">
+            🚪 Fermer la salle sur le PC
+          </button>
+        `;
+        return;
+      }
+
+      // 2. PREVIEW (LECTURE AVANT RÉPONSES)
+      if (s.phase === 'preview' && q) {
+        const pct = s.previewTotal > 0 ? Math.max(0, Math.min(100, (s.previewLeft / s.previewTotal) * 100)) : 100;
+        stage.innerHTML = `
+          <div class="glass rounded-3xl p-5 space-y-4 animate-pop border border-fuchsia-400/40">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2.5 py-1 rounded-full bg-fuchsia-500/20 text-fuchsia-200 text-xs font-extrabold">${escapeHTML(q.typeLabel)}</span>
+              <span class="text-xs font-extrabold text-cyan-300">Lecture avant réponses</span>
+            </div>
+            <h2 class="text-lg font-black text-white leading-snug">${escapeHTML(q.title)}</h2>
+            ${cheatSheetHTML}
+            <div class="space-y-2 pt-1">
+              <div class="flex items-center justify-center gap-2">
+                <span class="text-xs font-bold text-slate-300">Réponses dans</span>
+                <span id="remote-preview-count" class="w-9 h-9 rounded-full bg-gradient-to-br from-cyan-400 to-fuchsia-500 text-slate-950 font-black text-lg inline-flex items-center justify-center">${s.previewLeft}</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
+                <div id="remote-preview-bar" style="width:${pct}%" class="h-full bg-gradient-to-r from-cyan-400 via-fuchsia-400 to-purple-500 transition-all duration-700 ease-linear"></div>
+              </div>
+            </div>
+            <button type="button" onclick="sendRemoteCmd('reveal_actions')" class="w-full py-4 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 font-black text-base text-white btn-3d">
+              Afficher les réponses maintenant ▶
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      // 3. QUESTION EN COURS
+      if (s.phase === 'question' && q) {
+        let buzzerHTML = '';
+        if (q.type === 'buzzer' && s.buzzer) {
+          if (s.buzzer.winner) {
+            buzzerHTML = `
+              <div class="glass rounded-3xl p-5 space-y-3 border-2 border-amber-400/70 bg-amber-500/10 text-center animate-pop">
+                <div class="text-5xl">${s.buzzer.winner.avatar}</div>
+                <div class="text-2xl font-black text-amber-300">${escapeHTML(s.buzzer.winner.name)} a buzzé !</div>
+                <div class="grid grid-cols-1 gap-2.5 pt-2">
+                  <button type="button" onclick="sendRemoteCmd('buzzer_resolve', { correct: true })" class="w-full py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-base btn-3d">✅ Bonne réponse (+points)</button>
+                  <button type="button" onclick="sendRemoteCmd('buzzer_resolve', { correct: false })" class="w-full py-3.5 rounded-2xl bg-red-600 hover:bg-red-500 text-white font-black text-sm btn-3d">❌ Mauvaise réponse (bloquer & rouvrir)</button>
+                  <button type="button" onclick="sendRemoteCmd('buzzer_reset', { clearAll: false })" class="w-full py-2.5 rounded-xl glass-light hover:bg-white/20 font-bold text-xs">🔄 Relancer le buzzer (sans bloquer)</button>
+                </div>
+              </div>
+            `;
+          } else {
+            buzzerHTML = `
+              <div class="glass rounded-2xl p-4 text-center space-y-2.5 border border-red-400/35">
+                <div class="text-3xl">🚨</div>
+                <div class="text-sm font-extrabold text-slate-200">${s.playerCount > 0 && s.buzzer.remainingCount === 0 ? 'Tous les joueurs ont déjà tenté leur chance !' : 'Buzzer actif — en attente d\'un joueur...'}</div>
+                ${s.buzzer.eliminated.length > 0 ? `
+                  <div class="flex flex-wrap justify-center gap-1.5 pt-1">
+                    ${s.buzzer.eliminated.map(ep => `<span class="px-2 py-0.5 rounded-full bg-red-500/20 text-red-200 text-[11px] font-bold">🚫 ${ep.avatar} ${escapeHTML(ep.name)}</span>`).join('')}
+                  </div>
+                  <button type="button" onclick="sendRemoteCmd('buzzer_reset', { clearAll: true })" class="w-full py-2.5 rounded-xl bg-amber-500 text-slate-950 font-black text-xs btn-3d">🔓 Réautoriser tous les buzzers</button>
+                ` : ''}
+              </div>
+            `;
+          }
+        }
+
+        stage.innerHTML = `
+          <div class="glass rounded-3xl p-4 sm:p-5 space-y-3.5 animate-pop">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2.5 py-1 rounded-full bg-fuchsia-500/20 text-fuchsia-200 text-xs font-extrabold">${escapeHTML(q.typeLabel)}</span>
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-1 rounded-full bg-slate-900/90 border border-white/15 text-xs font-black text-amber-300">⏱️ <span id="remote-timer-val">${s.timerTotal > 0 ? s.timeLeft + 's' : '∞'}</span></span>
+                <span class="px-2.5 py-1 rounded-full bg-cyan-500/20 text-cyan-200 text-xs font-black">${s.answeredCount} / ${s.playerCount} rép.</span>
+              </div>
+            </div>
+            <h2 class="text-lg font-black text-white leading-snug">${escapeHTML(q.title)}</h2>
+            ${q.type === 'slide' && q.body ? `<p class="text-xs text-slate-300 whitespace-pre-line bg-slate-950/40 rounded-xl p-3">${escapeHTML(q.body)}</p>` : ''}
+            ${cheatSheetHTML}
+            <button type="button" onclick="sendRemoteCmd('finish_question')" class="w-full py-4 rounded-2xl bg-white text-slate-950 hover:bg-slate-200 font-black text-base btn-3d">
+              ${q.type === 'slide' ? 'Écran suivant ▶' : 'Passer / Voir les résultats ▶'}
+            </button>
+          </div>
+          ${buzzerHTML}
+          ${renderRemoteSubmissionsBlock(s)}
+        `;
+        return;
+      }
+
+      // 4. RÉSULTATS
+      if (s.phase === 'results' && q) {
+        let resHTML = '';
+        if (s.resultsSummary?.kind === 'bars') {
+          const maxC = Math.max(1, ...s.resultsSummary.bars.map(b => b.count));
+          resHTML = `
+            <div class="space-y-1.5">
+              ${s.resultsSummary.bars.map(b => {
+                const w = Math.max(6, Math.round((b.count / maxC) * 100));
+                return `
+                  <div class="space-y-0.5">
+                    <div class="flex justify-between text-xs font-bold">
+                      <span class="truncate ${b.isCorrect ? 'text-emerald-300' : 'text-slate-300'}">${b.isCorrect ? '✅ ' : ''}${escapeHTML(b.label)}</span>
+                      <span class="font-black">${b.count}</span>
+                    </div>
+                    <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+                      <div style="width:${w}%" class="h-full ${b.isCorrect ? 'bg-emerald-400' : 'bg-fuchsia-500/70'}"></div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `;
+        } else if (s.resultsSummary?.kind === 'avg') {
+          resHTML = `<div class="text-center py-2"><span class="text-xs text-slate-400 uppercase font-bold">Moyenne : </span><span class="text-2xl font-black text-cyan-300">${s.resultsSummary.avg}</span></div>`;
+        } else if (s.resultsSummary?.kind === 'puzzle') {
+          resHTML = `<div class="text-center text-xs font-extrabold text-emerald-300">${s.resultsSummary.exactPct}% des joueurs ont trouvé l'ordre exact !</div>`;
+        }
+
+        stage.innerHTML = `
+          <div class="glass rounded-3xl p-5 space-y-4 animate-pop">
+            <div class="text-xs font-extrabold uppercase tracking-wider text-cyan-300">📊 Résultats — Écran ${s.qIdx + 1}/${s.qTotal}</div>
+            <h2 class="text-base font-black text-white leading-snug">${escapeHTML(q.title)}</h2>
+            ${cheatSheetHTML}
+            ${resHTML}
+            <div class="space-y-2.5 pt-1">
+              ${q.hasExplanation ? `
+                <button type="button" onclick="sendRemoteCmd('show_explanation')" class="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-base btn-3d">
+                  💡 Afficher l'explication ▶
+                </button>
+                <button type="button" onclick="sendRemoteCmd('show_leaderboard')" class="w-full py-3 rounded-xl glass-light hover:bg-white/20 font-bold text-sm text-slate-200">
+                  Passer → ${nextStepLabel}
+                </button>
+              ` : `
+                <button type="button" onclick="sendRemoteCmd('show_leaderboard')" class="w-full py-4 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-purple-600 font-black text-base btn-3d">
+                  ${nextStepLabel}
+                </button>
+              `}
+            </div>
+          </div>
+          ${renderRemoteSubmissionsBlock(s)}
+          ${nextQPreviewHTML}
+        `;
+        return;
+      }
+
+      // 5. EXPLICATION APRÈS RÉPONSE
+      if (s.phase === 'explanation' && q) {
+        stage.innerHTML = `
+          <div class="glass rounded-3xl p-5 space-y-4 animate-pop border border-amber-400/40">
+            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/20 text-amber-200 text-xs font-extrabold">
+              💡 ${escapeHTML(q.explanationTitle || 'Explication')}
+            </div>
+            <h2 class="text-base font-black text-white leading-snug">${escapeHTML(q.title)}</h2>
+            ${cheatSheetHTML}
+            ${q.explanationText ? `<div class="bg-slate-950/50 rounded-2xl p-3.5 text-sm text-slate-100 whitespace-pre-line leading-relaxed max-h-52 overflow-y-auto">${escapeHTML(q.explanationText)}</div>` : ''}
+            <div class="space-y-2.5 pt-1">
+              <button type="button" onclick="sendRemoteCmd('show_leaderboard')" class="w-full py-4 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-purple-600 font-black text-base btn-3d">
+                ${nextStepLabel}
+              </button>
+              <button type="button" onclick="sendRemoteCmd('return_results')" class="w-full py-2.5 rounded-xl glass-light hover:bg-white/20 font-bold text-xs text-slate-200">
+                ← Revenir aux résultats
+              </button>
+            </div>
+          </div>
+          ${nextQPreviewHTML}
+        `;
+        return;
+      }
+
+      // 6. CLASSEMENT TOP 5
+      if (s.phase === 'leaderboard') {
+        stage.innerHTML = `
+          <div class="glass rounded-3xl p-5 space-y-4 animate-pop">
+            <div class="text-center">
+              <h2 class="text-xl font-black text-amber-300">🏆 Classement Top 5</h2>
+            </div>
+            <div class="space-y-2">
+              ${(s.top5 || []).map((p, i) => `
+                <div class="glass-light rounded-xl px-3.5 py-2.5 flex items-center justify-between ${i === 0 ? 'border border-amber-400/60 bg-amber-500/10' : ''}">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="w-6 h-6 rounded-full bg-white/10 text-xs font-black flex items-center justify-center shrink-0">${i + 1}</span>
+                    <span class="text-lg">${p.avatar}</span>
+                    <span class="font-extrabold text-sm truncate">${escapeHTML(p.name)}</span>
+                    ${p.streak >= 2 ? `<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-orange-500/20 text-orange-300 font-bold">🔥${p.streak}</span>` : ''}
+                  </div>
+                  <span class="font-black text-sm text-fuchsia-300 shrink-0">${p.score} pts</span>
+                </div>
+              `).join('') || '<p class="text-center text-xs text-slate-400">Aucun joueur.</p>'}
+            </div>
+            <button type="button" onclick="sendRemoteCmd('next_question')" class="w-full py-4 rounded-2xl bg-white text-slate-950 hover:bg-slate-200 font-black text-base btn-3d">
+              Question suivante ▶
+            </button>
+          </div>
+          ${nextQPreviewHTML}
+        `;
+        return;
+      }
+
+      // 7. PODIUM FINAL
+      if (s.phase === 'podium') {
+        const pod = s.podium || { step: 0, nextBtnLabel: '', top3: [] };
+        stage.innerHTML = `
+          <div class="glass rounded-3xl p-5 space-y-4 animate-pop border border-amber-400/40 text-center">
+            <h2 class="text-2xl font-black text-amber-300">🏆 Podium Final</h2>
+            <div class="space-y-2 text-left">
+              ${(pod.top3 || []).map((p, i) => {
+                const medals = ['🥇 1er', '🥈 2e', '🥉 3e'];
+                const revealed = (i === 2 && pod.step >= 1) || (i === 1 && pod.step >= 2) || (i === 0 && pod.step >= 3);
+                return `
+                  <div class="glass-light rounded-xl px-3.5 py-2.5 flex items-center justify-between ${revealed ? 'border border-amber-400/50' : 'opacity-65'}">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span class="text-sm font-black">${medals[i]}</span>
+                      <span class="text-xl">${p.avatar}</span>
+                      <span class="font-extrabold text-sm truncate">${escapeHTML(p.name)}</span>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                      <span class="font-black text-sm text-amber-300">${p.score} pts</span>
+                      <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full ${revealed ? 'bg-emerald-500/25 text-emerald-200' : 'bg-slate-800 text-slate-400'}">${revealed ? 'Révélé' : 'Caché'}</span>
+                    </div>
+                  </div>
+                `;
+              }).join('') || '<p class="text-center text-xs text-slate-400">Aucun joueur.</p>'}
+            </div>
+            ${pod.nextBtnLabel ? `
+              <button type="button" onclick="sendRemoteCmd('reveal_podium')" class="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 font-black text-lg shadow-xl btn-3d">
+                ${escapeHTML(pod.nextBtnLabel)}
+              </button>
+            ` : `
+              <div class="space-y-2.5 pt-1">
+                <button type="button" onclick="sendRemoteCmd('export_results_csv')" class="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 font-black text-sm btn-3d">
+                  📥 Exporter les résultats sur le PC (.csv)
+                </button>
+                <button type="button" onclick="remoteConfirmQuitHost()" class="w-full py-3 rounded-xl bg-red-500/20 hover:bg-red-500/35 border border-red-400/35 text-red-200 font-extrabold text-sm">
+                  🚪 Fermer la partie sur le PC
+                </button>
+              </div>
+            `}
+          </div>
+        `;
+      }
+    }
 
     // ==================== CONFETTI ANIMATION ====================
     function launchConfetti() {
