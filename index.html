@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>MouaHoot! v4.4.8 — Quiz Interactif Temps Réel</title>
+  <title>MouaHoot! v4.4.9 — Quiz Interactif Temps Réel</title>
 
   <!-- Tailwind CSS & Google Fonts (Inter) -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -86,6 +86,33 @@
       100% { transform: scale(1); }
     }
     .emoji-tapped { animation: emojiTapPop 0.25s ease-out; }
+    /* Rich text formatting display & editor (v4.4.9) */
+    .rich-text-content { line-height: 1.55; word-break: break-word; }
+    .rich-text-content p { margin: 0.25rem 0; }
+    .rich-text-content h2 { font-size: 1.45em; font-weight: 800; line-height: 1.25; margin: 0.35rem 0; }
+    .rich-text-content h3 { font-size: 1.2em; font-weight: 800; line-height: 1.3; margin: 0.3rem 0; }
+    .rich-text-content b, .rich-text-content strong { font-weight: 800; }
+    .rich-text-content i, .rich-text-content em { font-style: italic; }
+    .rich-text-content u { text-decoration: underline; text-underline-offset: 2px; }
+    .rich-text-content s, .rich-text-content strike { text-decoration: line-through; }
+    .rich-text-content ul { list-style-type: disc; padding-left: 1.4rem; margin: 0.35rem 0; text-align: left; }
+    .rich-text-content ol { list-style-type: decimal; padding-left: 1.4rem; margin: 0.35rem 0; text-align: left; }
+    .rich-text-content li { margin: 0.15rem 0; }
+    .rich-text-content blockquote {
+      border-left: 3px solid #a855f7;
+      padding: 0.35rem 0.85rem;
+      margin: 0.45rem 0;
+      background: rgba(168, 85, 247, 0.12);
+      border-radius: 0 0.65rem 0.65rem 0;
+      font-style: italic;
+      color: #f1f5f9;
+      text-align: left;
+    }
+    .studio-rt-editor:empty::before {
+      content: attr(data-placeholder);
+      color: #64748b;
+      pointer-events: none;
+    }
     /* Custom scrollbar */
     ::-webkit-scrollbar { width: 7px; height: 7px; }
     ::-webkit-scrollbar-track { background: rgba(15,23,42,0.4); }
@@ -343,7 +370,7 @@
 
       <div class="glass-light rounded-xl p-3 text-[11px] text-slate-300 space-y-1">
         <div class="font-bold text-fuchsia-300">Colonnes reconnues :</div>
-        <code class="block text-[10px] text-slate-200 break-all">type;titre;chrono;pointsMult;choix1;choix2;choix3;choix4;bonnesReponses;reponsesAcceptees;min;max;cible;marge;mediaType;mediaUrl;attente;illustrationUrl;explicationTexte;explicationMediaType;explicationMediaUrl</code>
+        <code class="block text-[10px] text-slate-200 break-all">type;titre;chrono;pointsMult;choix1;choix2;choix3;choix4;bonnesReponses;reponsesAcceptees;min;max;cible;marge;mediaType;mediaUrl;attente;illustrationUrl;explicationTexte;explicationMediaType;explicationMediaUrl;texteRiche</code>
         <p class="text-slate-400">Types : <code>qcm, tf, short, slider, puzzle, pin, buzzer, drawing, poll, scale, nps, wordcloud, open, slide</code>. Pour <code>bonnesReponses</code> : numéros 1 à 4 séparés par virgule (ex: <code>1</code> ou <code>1,3</code>).</p>
       </div>
     </div>
@@ -621,8 +648,8 @@
     import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // ==================== VERSION & BUILD CONSTANTS ====================
-    const APP_VERSION = "v4.4.8";
-    const APP_BUILD_DATE = "11/12/2026 à 19:15";
+    const APP_VERSION = "v4.4.9";
+    const APP_BUILD_DATE = "11/12/2026 à 19:25";
     document.getElementById("app-version-badge").textContent = `MouaHoot! ${APP_VERSION} • Code du ${APP_BUILD_DATE}`;
 
     // Configuration PeerJS robuste partagée (STUN Google + Twilio)
@@ -751,7 +778,8 @@
     let playerPinPos = null;
     let playerPuzzleOrder = [];
 
-    // Studio Question Test State
+    // Studio Question Test & Rich Text State
+    let studioRichTextSavedRange = null;
     let testPinPos = null;
     let testPuzzleOrder = [];
 
@@ -1012,12 +1040,12 @@
     function buildDemoQuiz() {
       return {
         id: 'quiz_' + Date.now(),
-        title: 'Quiz Démo Complet (14 modes — v4.4.8)',
+        title: 'Quiz Démo Complet (14 modes — v4.4.9)',
         updatedAt: Date.now(),
         rules: defaultRules(),
         questions: [
           {
-            id: 'q1', type: 'slide', title: 'Bienvenue dans le Quiz Démo MouaHoot! v4.4.8 🎯',
+            id: 'q1', type: 'slide', title: 'Bienvenue dans le Quiz Démo MouaHoot! v4.4.9 🎯',
             body: 'Ce quiz vous permet de tester les 14 types d\'écrans disponibles : QCM, Vrai/Faux, Réponse courte, Curseur, Puzzle, Place le pin\'s, Buzzer, Dessin, Sondage, Échelles, Nuage de mots et Question ouverte.',
             timer: 0, pointsMult: 0, mediaType: 'none', mediaUrl: ''
           },
@@ -1057,7 +1085,10 @@
             targetX: 51, targetY: 33, radius: 10, timer: 25, pointsMult: 1
           },
           {
-            id: 'q8', type: 'buzzer', title: 'BUZZER : Quel film célèbre commence par « Il y a bien longtemps, dans une galaxie lointaine... » ?',
+            id: 'q8', type: 'buzzer', title: 'BUZZER : De quelle saga culte provient cette célèbre ouverture ?',
+            richTextEnabled: true,
+            richTextHtml: '<div style="text-align: center;"><blockquote><i><span style="color: #fde047;">« Il y a bien longtemps, dans une galaxie lointaine, très lointaine... »</span></i></blockquote><p><b>Indice :</b> sortie initiale en <u>1977</u> réalisée par George Lucas.</p></div>',
+            showRichTextOnMobile: true,
             timer: 20, pointsMult: 1, mediaType: 'none', mediaUrl: ''
           },
           {
@@ -1226,7 +1257,7 @@
         updatedAt: Date.now(),
         rules: defaultRules(),
         questions: [
-          { id: 'q_' + Date.now(), type: 'qcm', title: 'Votre première question ?', choices: ['Réponse A', 'Réponse B', 'Réponse C', 'Réponse D'], correctIndices: [0], timer: 20, previewTime: QUESTION_PREVIEW_SECONDS, pointsMult: 1, mediaType: 'none', mediaUrl: '', illustrationUrl: '', showIllustrationOnMobile: true, explanationEnabled: false, explanationTitle: '', explanationText: '', explanationMediaType: 'none', explanationMediaUrl: '', explanationShowOnMobile: true }
+          { id: 'q_' + Date.now(), type: 'qcm', title: 'Votre première question ?', choices: ['Réponse A', 'Réponse B', 'Réponse C', 'Réponse D'], correctIndices: [0], timer: 20, previewTime: QUESTION_PREVIEW_SECONDS, pointsMult: 1, mediaType: 'none', mediaUrl: '', illustrationUrl: '', showIllustrationOnMobile: true, richTextEnabled: false, richTextHtml: '', showRichTextOnMobile: true, explanationEnabled: false, explanationTitle: '', explanationText: '', explanationMediaType: 'none', explanationMediaUrl: '', explanationShowOnMobile: true }
         ]
       };
       await saveQuizDoc(q);
@@ -1332,6 +1363,100 @@
       return getQuestionIllustration(q);
     }
 
+    function sanitizeRichTextHTML(rawHtml = '', opts = {}) {
+      if (!rawHtml || typeof rawHtml !== 'string') return '';
+      const stripColors = !!opts.stripColors;
+      const allowedTags = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'BR', 'P', 'DIV', 'SPAN', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'H2', 'H3', 'FONT', 'SUB', 'SUP']);
+      const allowedStyles = new Set(stripColors
+        ? ['text-align', 'font-size', 'font-weight', 'font-style', 'text-decoration']
+        : ['color', 'background-color', 'text-align', 'font-size', 'font-weight', 'font-style', 'text-decoration']);
+
+      try {
+        const parser = new DOMParser();
+        const docParsed = parser.parseFromString(`<div>${rawHtml}</div>`, 'text/html');
+        const root = docParsed.body.firstElementChild;
+        if (!root) return '';
+
+        const cleanNode = (node) => {
+          if (node.nodeType === Node.TEXT_NODE) {
+            return document.createTextNode(node.textContent || '');
+          }
+          if (node.nodeType !== Node.ELEMENT_NODE) return document.createDocumentFragment();
+
+          const tag = node.tagName.toUpperCase();
+          if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'IFRAME' || tag === 'OBJECT' || tag === 'EMBED' || tag === 'IMG') {
+            return document.createDocumentFragment();
+          }
+
+          if (!allowedTags.has(tag)) {
+            const frag = document.createDocumentFragment();
+            Array.from(node.childNodes).forEach(ch => frag.appendChild(cleanNode(ch)));
+            return frag;
+          }
+
+          const el = document.createElement(tag.toLowerCase());
+          const rawStyle = node.getAttribute('style') || '';
+          if (rawStyle) {
+            const safeParts = [];
+            rawStyle.split(';').forEach(decl => {
+              const idx = decl.indexOf(':');
+              if (idx <= 0) return;
+              const prop = decl.slice(0, idx).trim().toLowerCase();
+              const val = decl.slice(idx + 1).trim();
+              if (!allowedStyles.has(prop) || !val) return;
+              if (/url\s*\(|expression|javascript:/i.test(val)) return;
+              safeParts.push(`${prop}: ${val}`);
+            });
+            if (safeParts.length) el.setAttribute('style', safeParts.join('; '));
+          }
+
+          if (tag === 'FONT') {
+            const col = node.getAttribute('color');
+            if (!stripColors && col && !/url\s*\(|javascript:/i.test(col)) el.setAttribute('color', col);
+            const sz = node.getAttribute('size');
+            if (sz && /^[1-7]$/.test(sz.trim())) el.setAttribute('size', sz.trim());
+          }
+          const align = node.getAttribute('align');
+          if (align && /^(left|center|right|justify)$/i.test(align.trim())) {
+            el.style.textAlign = align.trim().toLowerCase();
+          }
+
+          Array.from(node.childNodes).forEach(ch => el.appendChild(cleanNode(ch)));
+          return el;
+        };
+
+        const out = document.createElement('div');
+        Array.from(root.childNodes).forEach(ch => out.appendChild(cleanNode(ch)));
+        return out.innerHTML.trim();
+      } catch (e) {
+        return escapeHTML(rawHtml);
+      }
+    }
+
+    function hasVisibleRichText(html = '') {
+      if (!html) return false;
+      const plain = String(html).replace(/<[^>]*>/g, '').replace(/&nbsp;/gi, ' ').trim();
+      return plain.length > 0;
+    }
+
+    function isQuestionRichTextOpenInStudio(q) {
+      if (!q) return false;
+      if (q.richTextEnabled === true) return true;
+      if (q.richTextEnabled === false) return false;
+      return hasVisibleRichText(q.richTextHtml);
+    }
+
+    function getQuestionRichText(q) {
+      if (!q || q.richTextEnabled === false) return '';
+      const clean = sanitizeRichTextHTML(q.richTextHtml || '');
+      return hasVisibleRichText(clean) ? clean : '';
+    }
+
+    function getQuestionRichTextForMobile(q) {
+      if (!q || q.showRichTextOnMobile === false) return '';
+      return getQuestionRichText(q);
+    }
+
     function isQuestionExplanationOpenInStudio(q) {
       if (!q || q.type === 'slide') return false;
       if (q.explanationEnabled === true) return true;
@@ -1348,7 +1473,7 @@
     }
 
     function quizToCSVString(quiz) {
-      const header = 'type;titre;chrono;pointsMult;choix1;choix2;choix3;choix4;bonnesReponses;reponsesAcceptees;min;max;cible;marge;mediaType;mediaUrl;attente;illustrationUrl;explicationTexte;explicationMediaType;explicationMediaUrl';
+      const header = 'type;titre;chrono;pointsMult;choix1;choix2;choix3;choix4;bonnesReponses;reponsesAcceptees;min;max;cible;marge;mediaType;mediaUrl;attente;illustrationUrl;explicationTexte;explicationMediaType;explicationMediaUrl;texteRiche';
       const rows = (quiz.questions || []).map(q => {
         const ch = q.type === 'puzzle' ? (q.items || []) : (q.choices || []);
         const corr = (q.correctIndices || []).map(i => i + 1).join(',');
@@ -1359,12 +1484,13 @@
         const explText = explActive ? (q.explanationText || '') : '';
         const explMediaType = explActive ? (q.explanationMediaType || 'none') : 'none';
         const explMediaUrlSafe = explActive && q.explanationMediaUrl && !q.explanationMediaUrl.startsWith('data:') ? q.explanationMediaUrl : '';
+        const richTextSafe = getQuestionRichText(q);
         return [
           q.type, q.title || '', q.timer ?? 20, q.pointsMult ?? 1,
           ch[0] || '', ch[1] || '', ch[2] || '', ch[3] || '',
           corr, accepted, q.min ?? '', q.max ?? '', q.target ?? '', q.tolerance ?? '',
           q.mediaType || 'none', mediaUrlSafe, getQuestionPreviewSeconds(q), illuUrlSafe,
-          explText, explMediaType, explMediaUrlSafe
+          explText, explMediaType, explMediaUrlSafe, richTextSafe
         ].map(csvEscape).join(';');
       });
       return '\uFEFF' + [header, ...rows].join('\n');
@@ -1465,9 +1591,12 @@
             const explanationMediaType = ['none', 'image', 'youtube', 'video'].includes(rawExplMediaType) ? rawExplMediaType : 'none';
             const explanationMediaUrl = cols[20] || '';
             const explanationEnabled = type !== 'slide' && Boolean(explanationText.trim() || (explanationMediaType !== 'none' && explanationMediaUrl.trim()));
+            const richTextHtml = sanitizeRichTextHTML(cols[21] || '');
+            const richTextEnabled = hasVisibleRichText(richTextHtml);
             const qObj = {
               id: 'q_' + Date.now() + '_' + i, type, title, timer, previewTime, pointsMult,
               mediaType, mediaUrl, illustrationUrl, showIllustrationOnMobile: true,
+              richTextEnabled, richTextHtml, showRichTextOnMobile: true,
               explanationEnabled, explanationTitle: '', explanationText, explanationMediaType, explanationMediaUrl, explanationShowOnMobile: true
             };
             if (type === 'qcm' || type === 'poll') {
@@ -1587,7 +1716,7 @@
         item.onclick = () => { selectedQIndex = idx; renderStudioAll(); };
         item.innerHTML = `
           <div class="flex items-center justify-between gap-1 mb-1">
-            <span class="text-[11px] font-extrabold text-fuchsia-300">${idx + 1}. ${TYPE_LABELS[q.type] || q.type}${getQuestionIllustration(q) ? ' <span title="Illustration ajoutée">🖼️</span>' : ''}${hasQuestionExplanation(q) ? ' <span title="Complément après réponse activé">💡</span>' : ''}</span>
+            <span class="text-[11px] font-extrabold text-fuchsia-300">${idx + 1}. ${TYPE_LABELS[q.type] || q.type}${getQuestionIllustration(q) ? ' <span title="Illustration ajoutée">🖼️</span>' : ''}${getQuestionRichText(q) ? ' <span title="Texte formaté ajouté">📝</span>' : ''}${hasQuestionExplanation(q) ? ' <span title="Complément après réponse activé">💡</span>' : ''}</span>
             <div class="flex items-center gap-1" onclick="event.stopPropagation()">
               <button onclick="moveStudioQ(${idx}, -1)" class="px-1 text-[10px] hover:text-white text-slate-400" title="Monter">▲</button>
               <button onclick="moveStudioQ(${idx}, 1)" class="px-1 text-[10px] hover:text-white text-slate-400" title="Descendre">▼</button>
@@ -1638,7 +1767,7 @@
     };
 
     window.addQuestionOfType = (type) => {
-      const base = { id: 'q_' + Date.now(), type, title: '', timer: 20, previewTime: type === 'slide' ? 0 : QUESTION_PREVIEW_SECONDS, pointsMult: 1, mediaType: 'none', mediaUrl: '', illustrationUrl: '', showIllustrationOnMobile: true, explanationEnabled: false, explanationTitle: '', explanationText: '', explanationMediaType: 'none', explanationMediaUrl: '', explanationShowOnMobile: true };
+      const base = { id: 'q_' + Date.now(), type, title: '', timer: 20, previewTime: type === 'slide' ? 0 : QUESTION_PREVIEW_SECONDS, pointsMult: 1, mediaType: 'none', mediaUrl: '', illustrationUrl: '', showIllustrationOnMobile: true, richTextEnabled: false, richTextHtml: '', showRichTextOnMobile: true, explanationEnabled: false, explanationTitle: '', explanationText: '', explanationMediaType: 'none', explanationMediaUrl: '', explanationShowOnMobile: true };
       if (type === 'qcm') Object.assign(base, { title: 'Nouvelle question QCM ?', choices: ['Option 1', 'Option 2', 'Option 3', 'Option 4'], correctIndices: [0] });
       else if (type === 'tf') Object.assign(base, { title: 'Vrai ou Faux ?', correctIndices: [0], timer: 15 });
       else if (type === 'poll') Object.assign(base, { title: 'Votre avis ?', choices: ['Choix A', 'Choix B', 'Choix C', 'Choix D'], pointsMult: 0 });
@@ -1821,6 +1950,128 @@
       renderStudioEditor();
       renderStudioList();
       showToast('Média explicatif retiré.', 'info');
+    };
+
+    // ==================== STUDIO RICH TEXT EDITOR (v4.4.9) ====================
+    window.toggleQuestionRichText = (enabled) => {
+      const q = editingQuiz?.questions?.[selectedQIndex];
+      if (!q) return;
+      q.richTextEnabled = !!enabled;
+      if (q.showRichTextOnMobile === undefined) q.showRichTextOnMobile = true;
+      markStudioDirty();
+      renderStudioEditor();
+      renderStudioList();
+      if (q.richTextEnabled) {
+        const ed = document.getElementById('studio-richtext-editor');
+        if (ed) ed.focus();
+      }
+    };
+
+    window.saveStudioRichTextSelection = () => {
+      const ed = document.getElementById('studio-richtext-editor');
+      const sel = window.getSelection();
+      if (!ed || !sel || sel.rangeCount === 0) return;
+      const range = sel.getRangeAt(0);
+      if (ed.contains(range.commonAncestorContainer)) {
+        studioRichTextSavedRange = range.cloneRange();
+      }
+    };
+
+    function restoreStudioRichTextSelection() {
+      const ed = document.getElementById('studio-richtext-editor');
+      if (!ed) return null;
+      ed.focus();
+      if (studioRichTextSavedRange && ed.contains(studioRichTextSavedRange.commonAncestorContainer)) {
+        const sel = window.getSelection();
+        if (sel) {
+          sel.removeAllRanges();
+          sel.addRange(studioRichTextSavedRange);
+        }
+      }
+      return ed;
+    }
+
+    window.syncStudioRichTextFromEditor = () => {
+      const ed = document.getElementById('studio-richtext-editor');
+      const q = editingQuiz?.questions?.[selectedQIndex];
+      if (!ed || !q) return;
+      const hadText = hasVisibleRichText(q.richTextHtml);
+      q.richTextHtml = sanitizeRichTextHTML(ed.innerHTML);
+      if (hasVisibleRichText(q.richTextHtml) && q.richTextEnabled === undefined) {
+        q.richTextEnabled = true;
+      }
+      markStudioDirty();
+      if (hadText !== hasVisibleRichText(q.richTextHtml)) {
+        renderStudioList();
+      }
+    };
+
+    window.execStudioRichTextCmd = (cmd, val = null) => {
+      const ed = restoreStudioRichTextSelection();
+      if (!ed) return;
+      try {
+        if (cmd === 'formatBlock' && val) {
+          document.execCommand('formatBlock', false, val);
+        } else if (cmd === 'hiliteColor') {
+          const ok = document.execCommand('hiliteColor', false, val);
+          if (!ok) document.execCommand('backColor', false, val);
+        } else {
+          document.execCommand(cmd, false, val);
+        }
+      } catch (e) {}
+      saveStudioRichTextSelection();
+      syncStudioRichTextFromEditor();
+    };
+
+    window.applyStudioRichTextSize = (sizeKey) => {
+      const ed = restoreStudioRichTextSelection();
+      if (!ed || !sizeKey) return;
+      try {
+        if (sizeKey === 'small') document.execCommand('fontSize', false, '2');
+        else if (sizeKey === 'normal') document.execCommand('fontSize', false, '3');
+        else if (sizeKey === 'large') document.execCommand('fontSize', false, '5');
+        else if (sizeKey === 'xlarge') document.execCommand('fontSize', false, '6');
+      } catch (e) {}
+      saveStudioRichTextSelection();
+      syncStudioRichTextFromEditor();
+    };
+
+    window.clearQuestionRichText = () => {
+      const q = editingQuiz?.questions?.[selectedQIndex];
+      if (!q) return;
+      q.richTextHtml = '';
+      studioRichTextSavedRange = null;
+      const ed = document.getElementById('studio-richtext-editor');
+      if (ed) ed.innerHTML = '';
+      markStudioDirty();
+      renderStudioList();
+      showToast('Texte formaté effacé.', 'info');
+    };
+
+    window.handleStudioRichTextPaste = (e) => {
+      const htmlData = e.clipboardData?.getData('text/html');
+      const plainData = e.clipboardData?.getData('text/plain');
+      if (!htmlData && !plainData) return;
+      // Laisser le collage d'images gérer les fichiers image séparément
+      const items = e.clipboardData?.items || [];
+      for (const it of items) {
+        if (it.type && it.type.startsWith('image/')) return;
+      }
+      e.preventDefault();
+      let cleanHtml = '';
+      if (htmlData) {
+        cleanHtml = sanitizeRichTextHTML(htmlData, { stripColors: true });
+      } else {
+        cleanHtml = escapeHTML(plainData).replace(/\r?\n/g, '<br>');
+      }
+      try {
+        document.execCommand('insertHTML', false, cleanHtml);
+      } catch (err) {
+        const ed = document.getElementById('studio-richtext-editor');
+        if (ed) ed.innerHTML += cleanHtml;
+      }
+      saveStudioRichTextSelection();
+      syncStudioRichTextFromEditor();
     };
 
     window.openIllustrationZoom = (src, title = 'Illustration') => {
@@ -2052,6 +2303,110 @@
             ` : ''}
           </div>
 
+          <!-- Dedicated Formatted Rich Text Block (v4.4.9) -->
+          ${(() => {
+            const rtOpen = isQuestionRichTextOpenInStudio(q);
+            return `
+              <div class="glass-light rounded-2xl p-3.5 space-y-2.5 border ${rtOpen ? 'border-purple-400/45 bg-purple-500/5' : 'border-white/10'}">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span class="text-xs font-extrabold text-purple-200">📝 Texte formaté de la question <span class="text-[10px] font-normal text-slate-400">(extrait, consigne, citation...)</span></span>
+                    <p class="text-[11px] text-slate-400">Tapez et mettez en forme un texte (gras, italique, couleurs, taille, listes, alignement) en plus ou à la place d'un média.</p>
+                  </div>
+                  <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-bold shrink-0">
+                    <input type="checkbox" ${rtOpen ? 'checked' : ''} class="w-4 h-4 accent-purple-400"
+                      onchange="toggleQuestionRichText(this.checked)" />
+                    <span>Activer</span>
+                  </label>
+                </div>
+
+                ${rtOpen ? `
+                  <div class="space-y-2 pt-2 border-t border-white/10">
+                    <!-- Classic Formatting Toolbar -->
+                    <div class="flex flex-wrap items-center gap-1 p-1.5 rounded-xl bg-slate-950/75 border border-white/10">
+                      <button type="button" onmousedown="event.preventDefault()" onclick="execStudioRichTextCmd('bold')" title="Gras (Ctrl+B)" class="w-8 h-7 rounded-lg hover:bg-white/15 font-black text-xs">B</button>
+                      <button type="button" onmousedown="event.preventDefault()" onclick="execStudioRichTextCmd('italic')" title="Italique (Ctrl+I)" class="w-8 h-7 rounded-lg hover:bg-white/15 italic font-serif font-bold text-xs">I</button>
+                      <button type="button" onmousedown="event.preventDefault()" onclick="execStudioRichTextCmd('underline')" title="Souligné (Ctrl+U)" class="w-8 h-7 rounded-lg hover:bg-white/15 underline font-bold text-xs">U</button>
+                      <button type="button" onmousedown="event.preventDefault()" onclick="execStudioRichTextCmd('strikeThrough')" title="Barré" class="w-8 h-7 rounded-lg hover:bg-white/15 line-through font-bold text-xs">S</button>
+
+                      <span class="w-px h-5 bg-white/15 mx-0.5"></span>
+
+                      <select title="Taille du texte" onchange="applyStudioRichTextSize(this.value); this.value='';"
+                        class="px-2 h-7 rounded-lg bg-slate-900 border border-white/15 text-[11px] font-bold text-slate-200 focus:outline-none">
+                        <option value="">Taille</option>
+                        <option value="small">Petit</option>
+                        <option value="normal">Normal</option>
+                        <option value="large">Grand</option>
+                        <option value="xlarge">Très grand</option>
+                      </select>
+
+                      <span class="w-px h-5 bg-white/15 mx-0.5"></span>
+
+                      <button type="button" onmousedown="event.preventDefault()" onclick="execStudioRichTextCmd('justifyLeft')" title="Aligner à gauche" class="px-2 h-7 rounded-lg hover:bg-white/15 text-xs font-bold">⫷</button>
+                      <button type="button" onmousedown="event.preventDefault()" onclick="execStudioRichTextCmd('justifyCenter')" title="Centrer" class="px-2 h-7 rounded-lg hover:bg-white/15 text-xs font-bold">≡</button>
+                      <button type="button" onmousedown="event.preventDefault()" onclick="execStudioRichTextCmd('justifyRight')" title="Aligner à droite" class="px-2 h-7 rounded-lg hover:bg-white/15 text-xs font-bold">⫸</button>
+
+                      <span class="w-px h-5 bg-white/15 mx-0.5"></span>
+
+                      <button type="button" onmousedown="event.preventDefault()" onclick="execStudioRichTextCmd('insertUnorderedList')" title="Liste à puces" class="px-2 h-7 rounded-lg hover:bg-white/15 text-xs font-bold">• Liste</button>
+                      <button type="button" onmousedown="event.preventDefault()" onclick="execStudioRichTextCmd('insertOrderedList')" title="Liste numérotée" class="px-2 h-7 rounded-lg hover:bg-white/15 text-xs font-bold">1. Liste</button>
+                      <button type="button" onmousedown="event.preventDefault()" onclick="execStudioRichTextCmd('formatBlock', 'blockquote')" title="Bloc citation" class="px-2 h-7 rounded-lg hover:bg-white/15 text-xs font-bold">❝</button>
+
+                      <span class="w-px h-5 bg-white/15 mx-0.5"></span>
+
+                      <!-- Text Color Quick Swatches + Free Picker -->
+                      <div class="inline-flex items-center gap-1 px-1" title="Couleur du texte">
+                        <span class="text-[10px] font-bold text-slate-400">A</span>
+                        ${['#f8fafc', '#fde047', '#67e8f9', '#86efac', '#fda4af', '#f0abfc'].map(col => `
+                          <button type="button" onmousedown="event.preventDefault()" onclick="execStudioRichTextCmd('foreColor', '${col}')"
+                            style="background:${col}" class="w-4 h-4 rounded-full border border-white/40 hover:scale-110 transition"></button>
+                        `).join('')}
+                        <label class="w-5 h-5 rounded-md glass-light flex items-center justify-center cursor-pointer text-[10px]" title="Couleur personnalisée">
+                          🎨
+                          <input type="color" value="#fde047" class="sr-only" oninput="execStudioRichTextCmd('foreColor', this.value)" />
+                        </label>
+                      </div>
+
+                      <span class="w-px h-5 bg-white/15 mx-0.5"></span>
+
+                      <!-- Highlight Quick Swatches -->
+                      <div class="inline-flex items-center gap-1 px-1" title="Surlignage">
+                        <span class="text-[10px] font-bold text-slate-400">🖍️</span>
+                        <button type="button" onmousedown="event.preventDefault()" onclick="execStudioRichTextCmd('hiliteColor', 'transparent')" title="Sans surlignage" class="w-4 h-4 rounded-sm border border-white/40 bg-slate-900 text-[9px] leading-none flex items-center justify-center">✕</button>
+                        <button type="button" onmousedown="event.preventDefault()" onclick="execStudioRichTextCmd('hiliteColor', 'rgba(250,204,21,0.35)')" title="Surligner jaune" class="w-4 h-4 rounded-sm border border-white/30 bg-yellow-400/70"></button>
+                        <button type="button" onmousedown="event.preventDefault()" onclick="execStudioRichTextCmd('hiliteColor', 'rgba(217,70,239,0.35)')" title="Surligner fuchsia" class="w-4 h-4 rounded-sm border border-white/30 bg-fuchsia-400/70"></button>
+                        <button type="button" onmousedown="event.preventDefault()" onclick="execStudioRichTextCmd('hiliteColor', 'rgba(34,211,238,0.30)')" title="Surligner cyan" class="w-4 h-4 rounded-sm border border-white/30 bg-cyan-400/70"></button>
+                      </div>
+
+                      <span class="w-px h-5 bg-white/15 mx-0.5"></span>
+
+                      <button type="button" onmousedown="event.preventDefault()" onclick="execStudioRichTextCmd('removeFormat')" title="Effacer le formatage" class="px-2 h-7 rounded-lg hover:bg-white/15 text-[11px] font-bold text-slate-300">Tx</button>
+                      <button type="button" onmousedown="event.preventDefault()" onclick="execStudioRichTextCmd('undo')" title="Annuler" class="px-1.5 h-7 rounded-lg hover:bg-white/15 text-xs">↩</button>
+                      <button type="button" onmousedown="event.preventDefault()" onclick="execStudioRichTextCmd('redo')" title="Rétablir" class="px-1.5 h-7 rounded-lg hover:bg-white/15 text-xs">↪</button>
+                      <button type="button" onclick="clearQuestionRichText()" title="Effacer tout le texte" class="ml-auto px-2 h-7 rounded-lg bg-red-500/20 hover:bg-red-500/35 text-red-200 text-[11px] font-bold">🗑️</button>
+                    </div>
+
+                    <!-- ContentEditable Rich Text Surface -->
+                    <div id="studio-richtext-editor" contenteditable="true" spellcheck="true"
+                      data-placeholder="Tapez votre texte ici, puis sélectionnez un passage pour le mettre en gras, italique, couleur, liste..."
+                      class="studio-rt-editor rich-text-content min-h-[104px] max-h-60 overflow-y-auto px-3.5 py-2.5 rounded-xl bg-slate-900 border border-purple-400/35 focus:border-purple-400 focus:outline-none text-sm text-slate-100"
+                      oninput="syncStudioRichTextFromEditor()"
+                      onkeyup="saveStudioRichTextSelection()"
+                      onmouseup="saveStudioRichTextSelection()"
+                      onblur="saveStudioRichTextSelection()"
+                      onpaste="handleStudioRichTextPaste(event)"></div>
+
+                    <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer pt-0.5">
+                      <input type="checkbox" ${q.showRichTextOnMobile !== false ? 'checked' : ''} class="w-4 h-4 accent-purple-400"
+                        onchange="updateQField('showRichTextOnMobile', this.checked)" />
+                      <span>Afficher aussi ce texte formaté sur les smartphones</span>
+                    </label>
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          })()}
+
           ${typeHTML}
 
           ${q.type !== 'slide' ? (() => {
@@ -2135,6 +2490,12 @@
           })() : ''}
         </div>
       `;
+
+      const rtEditor = document.getElementById('studio-richtext-editor');
+      if (rtEditor) {
+        studioRichTextSavedRange = null;
+        rtEditor.innerHTML = sanitizeRichTextHTML(q.richTextHtml || '');
+      }
     }
 
     function renderStudioSettings() {
@@ -2256,9 +2617,11 @@
       const colors = ['kahoot-red', 'kahoot-blue', 'kahoot-yellow', 'kahoot-green'];
       const shapes = ['▲', '◆', '●', '■'];
       const testIllu = getQuestionIllustrationForMobile(q);
+      const testRichText = getQuestionRichTextForMobile(q);
       const header = `
         <h4 class="text-center font-black text-base mb-2">${escapeHTML(q.title || 'Sans titre')}</h4>
         ${testIllu ? `<img src="${escapeHTML(testIllu)}" alt="Illustration" class="max-h-40 rounded-2xl mx-auto mb-2 object-contain shadow-lg border border-white/10" />` : ''}
+        ${testRichText ? `<div class="rich-text-content glass-light rounded-2xl p-3 mb-2 text-sm text-slate-100 border border-purple-400/30">${testRichText}</div>` : ''}
       `;
 
       if (q.type === 'slide') {
@@ -2885,6 +3248,7 @@
         typeLabel: TYPE_LABELS[q.type] || q.type,
         title: q.title || '',
         illustrationUrl: getQuestionIllustrationForMobile(q),
+        richTextHtml: getQuestionRichTextForMobile(q),
         secondsLeft: Math.max(1, hostPreviewLeft || totalSec),
         totalSeconds: totalSec,
         qNum: hostQIdx + 1,
@@ -2901,6 +3265,7 @@
       const totalSec = Math.max(1, hostPreviewTotal || QUESTION_PREVIEW_SECONDS);
       const pct = Math.max(0, Math.min(100, (hostPreviewLeft / totalSec) * 100));
       const illu = getQuestionIllustration(q);
+      const richText = getQuestionRichText(q);
       stage.innerHTML = `
         <div class="w-full max-w-4xl mx-auto text-center space-y-6 animate-pop py-4">
           <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-fuchsia-500/20 border border-fuchsia-400/40 text-fuchsia-200 text-sm font-extrabold">
@@ -2912,6 +3277,7 @@
           <div class="glass rounded-3xl p-6 sm:p-10 shadow-2xl border border-white/15 space-y-5">
             <h2 class="text-3xl sm:text-5xl font-black leading-tight text-white">${escapeHTML(q.title || 'Préparez-vous !')}</h2>
             ${illu ? `<img src="${escapeHTML(illu)}" alt="Illustration" class="max-h-64 rounded-2xl mx-auto shadow-xl object-contain border border-white/15" />` : ''}
+            ${richText ? `<div class="rich-text-content max-w-3xl mx-auto rounded-2xl p-5 bg-slate-950/45 border border-purple-400/30 text-base sm:text-xl text-slate-100">${richText}</div>` : ''}
           </div>
 
           <div class="max-w-md mx-auto space-y-3">
@@ -3035,6 +3401,7 @@
         min: q.min, max: q.max,
         mediaUrl: q.type === 'pin' ? q.mediaUrl : '',
         illustrationUrl: getQuestionIllustrationForMobile(q),
+        richTextHtml: getQuestionRichTextForMobile(q),
         puzzleItems: q.type === 'puzzle' ? (q.items || []).map((text, origIdx) => ({ origIdx, text })).sort(() => Math.random() - 0.5) : [],
         jokers: p.jokers,
         activeJokers: p.activeJokers || { x2: false, shield: false, hiddenChoices: [] },
@@ -3062,8 +3429,19 @@
       `;
     }
 
+    function renderHostRichText(q) {
+      const richText = getQuestionRichText(q);
+      if (!richText) return '';
+      return `
+        <div class="glass rounded-2xl p-5 sm:p-6 max-w-3xl mx-auto border border-purple-400/30 shadow-xl">
+          <div class="rich-text-content text-base sm:text-xl text-slate-100">${richText}</div>
+        </div>
+      `;
+    }
+
     function renderHostMedia(q) {
       const illuHTML = renderHostIllustration(q);
+      const richTextHTML = renderHostRichText(q);
       let mediaHTML = '';
       if (q.mediaUrl && q.mediaType !== 'none' && q.type !== 'pin') {
         if (q.mediaType === 'image') {
@@ -3080,8 +3458,8 @@
           if (ytId) mediaHTML = `<iframe id="host-media-yt" onload="initHostYoutubeBridge(this)" class="w-full max-w-lg aspect-video rounded-2xl mx-auto" src="${buildYoutubeEmbedUrl(ytId)}" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
         }
       }
-      if (!illuHTML && !mediaHTML) return '';
-      return `<div class="space-y-3">${illuHTML}${mediaHTML}</div>`;
+      if (!illuHTML && !richTextHTML && !mediaHTML) return '';
+      return `<div class="space-y-3">${illuHTML}${richTextHTML}${mediaHTML}</div>`;
     }
 
     // ==================== BUZZER MEDIA PAUSE / RESUME (v4.4) ====================
@@ -4160,6 +4538,7 @@
             </div>
             <h3 class="text-xl sm:text-2xl font-black leading-snug text-white">${escapeHTML(msg.title || "Lisez la question sur l'écran principal !")}</h3>
             ${msg.illustrationUrl ? `<img src="${escapeHTML(msg.illustrationUrl)}" alt="Illustration" class="max-h-44 rounded-2xl mx-auto shadow-lg object-contain border border-white/15" />` : ''}
+            ${msg.richTextHtml ? `<div class="rich-text-content rounded-2xl p-3.5 bg-slate-950/45 border border-purple-400/30 text-sm sm:text-base text-slate-100 text-left">${sanitizeRichTextHTML(msg.richTextHtml)}</div>` : ''}
             <div class="space-y-2.5 pt-2">
               <div class="flex items-center justify-center gap-2">
                 <span class="text-xs font-bold text-slate-300">Préparez-vous...</span>
@@ -4496,9 +4875,16 @@
       return `<img src="${escapeHTML(q.illustrationUrl)}" alt="Illustration" class="max-h-40 rounded-2xl mx-auto mb-3 shadow-lg object-contain border border-white/15" />`;
     }
 
+    function renderPlayerRichTextHTML(q) {
+      if (!q || !q.richTextHtml) return '';
+      const safe = sanitizeRichTextHTML(q.richTextHtml);
+      if (!hasVisibleRichText(safe)) return '';
+      return `<div class="rich-text-content glass-light rounded-2xl p-3.5 mb-3 text-sm text-slate-100 border border-purple-400/30">${safe}</div>`;
+    }
+
     function renderPlayerQuestion(q) {
       const stage = document.getElementById('player-stage');
-      const titleHTML = (q.title ? `<h3 class="text-center font-extrabold text-base mb-2.5">${escapeHTML(q.title)}</h3>` : '') + renderPlayerIllustrationHTML(q);
+      const titleHTML = (q.title ? `<h3 class="text-center font-extrabold text-base mb-2.5">${escapeHTML(q.title)}</h3>` : '') + renderPlayerIllustrationHTML(q) + renderPlayerRichTextHTML(q);
       const jokersHTML = renderPlayerJokersBar(q);
       const colors = ['kahoot-red', 'kahoot-blue', 'kahoot-yellow', 'kahoot-green'];
       const shapes = ['▲', '◆', '●', '■'];
@@ -4506,7 +4892,7 @@
       if (q.qType === 'slide') {
         stage.innerHTML = `
           <div class="space-y-4 animate-pop">
-            <div class="glass rounded-3xl p-6 sm:p-8 text-center space-y-3">${renderPlayerIllustrationHTML(q)}<div class="text-5xl">👀</div><p class="font-extrabold text-lg">Regardez l'écran principal</p></div>
+            <div class="glass rounded-3xl p-6 sm:p-8 text-center space-y-3">${renderPlayerIllustrationHTML(q)}${renderPlayerRichTextHTML(q)}<div class="text-5xl">👀</div><p class="font-extrabold text-lg">Regardez l'écran principal</p></div>
             ${renderPlayerReactionsBar("Envoyez une réaction sur l'écran principal")}
           </div>
         `;
@@ -4618,7 +5004,7 @@
       const t = idx + dir;
       if (t < 0 || t >= playerPuzzleOrder.length) return;
       [playerPuzzleOrder[idx], playerPuzzleOrder[t]] = [playerPuzzleOrder[t], playerPuzzleOrder[idx]];
-      const titleHTML = (playerCurrentQ.title ? `<h3 class="text-center font-extrabold text-base mb-2.5">${escapeHTML(playerCurrentQ.title)}</h3>` : '') + renderPlayerIllustrationHTML(playerCurrentQ);
+      const titleHTML = (playerCurrentQ.title ? `<h3 class="text-center font-extrabold text-base mb-2.5">${escapeHTML(playerCurrentQ.title)}</h3>` : '') + renderPlayerIllustrationHTML(playerCurrentQ) + renderPlayerRichTextHTML(playerCurrentQ);
       renderPlayerPuzzleUI(titleHTML + renderPlayerJokersBar(playerCurrentQ));
     };
 
