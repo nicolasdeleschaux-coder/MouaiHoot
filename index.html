@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>MouaHoot! v5.0 — Quiz Interactif Temps Réel</title>
+  <title>MouaHoot! v5.0.1 — Quiz Interactif Temps Réel</title>
 
   <!-- Tailwind CSS & Google Fonts (Inter) -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -678,8 +678,8 @@
     import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // ==================== VERSION & BUILD CONSTANTS ====================
-    const APP_VERSION = "v5.0";
-    const APP_BUILD_DATE = "11/12/2026 à 21:10";
+    const APP_VERSION = "v5.0.1";
+    const APP_BUILD_DATE = "11/12/2026 à 21:25";
     document.getElementById("app-version-badge").textContent = `MouaHoot! ${APP_VERSION} • Code du ${APP_BUILD_DATE}`;
 
     // Configuration PeerJS robuste partagée (STUN Google + Twilio)
@@ -1086,12 +1086,12 @@
     function buildDemoQuiz() {
       return {
         id: 'quiz_' + Date.now(),
-        title: 'Quiz Démo Complet (14 modes — v5.0)',
+        title: 'Quiz Démo Complet (14 modes — v5.0.1)',
         updatedAt: Date.now(),
         rules: defaultRules(),
         questions: [
           {
-            id: 'q1', type: 'slide', title: 'Bienvenue dans le Quiz Démo MouaHoot! v5.0 🎯',
+            id: 'q1', type: 'slide', title: 'Bienvenue dans le Quiz Démo MouaHoot! v5.0.1 🎯',
             body: 'Ce quiz vous permet de tester les 14 types d\'écrans disponibles : QCM, Vrai/Faux, Réponse courte, Curseur, Puzzle, Place le pin\'s, Buzzer, Dessin, Sondage, Échelles, Nuage de mots et Question ouverte.',
             timer: 0, pointsMult: 0, mediaType: 'none', mediaUrl: ''
           },
@@ -2237,7 +2237,7 @@
             <p class="text-xs text-fuchsia-300 font-bold">Cliquez directement sur l'image ci-dessous pour placer la zone gagnante (cible verte) :</p>
             <div class="flex justify-center">
               <div class="relative inline-block max-w-full rounded-2xl overflow-hidden border-2 border-white/20 bg-slate-900 cursor-crosshair" onclick="setPinTargetFromClick(event)">
-                ${q.mediaUrl ? `<img src="${escapeHTML(q.mediaUrl)}" class="w-full max-w-[360px] max-h-[340px] object-contain block select-none pointer-events-none" />` : `<div class="p-12 text-center text-slate-400">Ajoutez une URL d'image ou importez une image ci-dessus.</div>`}
+                ${q.mediaUrl ? `<img src="${escapeHTML(q.mediaUrl)}" onload="captureStudioPinAspect(this)" class="w-full max-w-[360px] max-h-[340px] object-contain block select-none pointer-events-none" />` : `<div class="p-12 text-center text-slate-400">Ajoutez une URL d'image ou importez une image ci-dessus.</div>`}
                 ${q.mediaUrl ? `<div style="left:${tx}%; top:${ty}%; width:${rad*2}%; aspect-ratio:1/1;" class="absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-4 border-emerald-400 bg-emerald-400/25 pointer-events-none flex items-center justify-center"><span class="w-2.5 h-2.5 rounded-full bg-emerald-300"></span></div>` : ''}
               </div>
             </div>
@@ -2630,7 +2630,22 @@
       markStudioDirty(); renderStudioEditor();
     };
     window.addQChoice = () => { editingQuiz.questions[selectedQIndex].choices.push('Nouvelle option'); markStudioDirty(); renderStudioEditor(); };
-    window.removeQChoice = () => { editingQuiz.questions[selectedQIndex].choices.pop(); markStudioDirty(); renderStudioEditor(); };
+    window.removeQChoice = () => {
+      const q = editingQuiz.questions[selectedQIndex];
+      if (!q || !Array.isArray(q.choices) || q.choices.length <= 2) return;
+      q.choices.pop();
+      if (q.type === 'qcm') {
+        q.correctIndices = (q.correctIndices || []).filter(idx => idx < q.choices.length);
+        if (!q.correctIndices.length) q.correctIndices = [0];
+      }
+      markStudioDirty();
+      renderStudioEditor();
+    };
+    window.captureStudioPinAspect = (img) => {
+      const q = editingQuiz?.questions?.[selectedQIndex];
+      if (!q || !img || !img.naturalWidth || !img.naturalHeight) return;
+      q.pinAspect = Number((img.naturalHeight / img.naturalWidth).toFixed(4));
+    };
     window.setTFCorrect = (idx) => { editingQuiz.questions[selectedQIndex].correctIndices = [idx]; markStudioDirty(); renderStudioEditor(); };
     window.updateQPuzzleItem = (i, val) => { editingQuiz.questions[selectedQIndex].items[i] = val; markStudioDirty(); };
     window.setPinTargetFromClick = (e) => {
@@ -2710,7 +2725,7 @@
         body.innerHTML = `${header}
           <div class="space-y-3">
             <div class="relative inline-block w-full rounded-2xl overflow-hidden border-2 border-white/20 bg-slate-900 cursor-crosshair" onclick="placeTestPin(event)">
-              <img src="${escapeHTML(q.mediaUrl)}" class="w-full max-h-[300px] object-contain block pointer-events-none" />
+              <img id="test-pin-img" src="${escapeHTML(q.mediaUrl)}" class="w-full max-h-[300px] object-contain block pointer-events-none" />
               <div id="test-pin-marker" class="hidden absolute -translate-x-1/2 -translate-y-full text-2xl pointer-events-none">📍</div>
             </div>
             <button id="test-pin-btn" disabled onclick="evalTestAnswer(testPinPos)" class="w-full py-3 rounded-xl bg-emerald-500 text-slate-950 font-black btn-3d">Valider ma position ✓</button>
@@ -2781,11 +2796,15 @@
         ok = diff <= Number(q.tolerance || 0);
         detail = ok ? `Dans la marge ! (Cible : ${q.target}, ±${q.tolerance})` : `Hors marge (Cible : ${q.target}, écart : ${diff})`;
       } else if (q.type === 'puzzle') {
+        const totalItems = Math.max(1, (q.items || []).length);
         let right = 0; (val || []).forEach((origIdx, pos) => { if (origIdx === pos) right++; });
-        ok = q.scoringMode === 'exact' ? right === 4 : right > 0;
-        detail = `${right} / 4 éléments bien placés !`;
+        ok = q.scoringMode === 'exact' ? right === totalItems : right > 0;
+        detail = `${right} / ${totalItems} éléments bien placés !`;
       } else if (q.type === 'pin') {
-        const dx = (val?.x ?? -100) - (q.targetX ?? 50), dy = (val?.y ?? -100) - (q.targetY ?? 50);
+        const testImg = document.getElementById('test-pin-img');
+        const aspect = (testImg && testImg.naturalWidth > 0 && testImg.naturalHeight > 0) ? (testImg.naturalHeight / testImg.naturalWidth) : (q.pinAspect || 1);
+        const dx = (val?.x ?? -100) - (q.targetX ?? 50);
+        const dy = ((val?.y ?? -100) - (q.targetY ?? 50)) * aspect;
         const dist = Math.round(Math.sqrt(dx * dx + dy * dy));
         ok = dist <= (q.radius ?? 10);
         detail = ok ? `En plein dans la cible ! (distance ${dist}%)` : `En dehors du rayon de ${q.radius ?? 10}% (distance ${dist}%)`;
@@ -3349,6 +3368,25 @@
       updateHostRemoteBadge();
     }
 
+    function sendHostRemotesTick() {
+      if (!hostRemotes || hostRemotes.size === 0 || !hostQuiz) return;
+      const payload = {
+        type: 'remote_tick',
+        phase: hostPhase,
+        timeLeft: hostTimeLeft,
+        timerTotal: hostQuiz.questions[hostQIdx]?.timer || 0,
+        previewLeft: hostPreviewLeft,
+        previewTotal: hostPreviewTotal
+      };
+      hostRemotes.forEach(conn => {
+        if (conn && conn.open) {
+          try { conn.send(payload); } catch (e) {}
+        } else {
+          hostRemotes.delete(conn);
+        }
+      });
+    }
+
     function handleHostRemoteCommand(cmd, payload = {}) {
       if (!hostQuiz) return;
       if (cmd === 'start_game' && hostPhase === 'lobby') startGameFromLobby();
@@ -3592,7 +3630,7 @@
           if (el) el.textContent = hostTimeLeft;
           if (hostTimeLeft <= 5 && hostTimeLeft > 0) playSFX('tick');
           if (hostTimeLeft <= 0) finishCurrentQuestion();
-          else syncHostRemotes();
+          else sendHostRemotesTick();
         }, 1000);
       }
     };
@@ -3608,6 +3646,18 @@
       hostBuzzerEliminated = new Set();
       hostYtQuestionState = null;
       hostBuzzerPausedMedia = { mediaEls: [], ytQuestion: false, ytAmbient: false, bgSynth: false };
+      // Mélange des réponses (QCM) si l'option est activée dans les règles
+      if (q.type === 'qcm' && hostQuiz.rules?.shuffleAnswers && Array.isArray(q.choices) && q.choices.length > 1 && !q._answersShuffled) {
+        const order = q.choices.map((_, i) => i);
+        for (let i = order.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [order[i], order[j]] = [order[j], order[i]];
+        }
+        q.choices = order.map(oldIdx => q.choices[oldIdx]);
+        q.correctIndices = (q.correctIndices || []).map(oldIdx => order.indexOf(oldIdx)).filter(idx => idx >= 0);
+        q._answersShuffled = true;
+      }
+
       const scoredForJokers = isQuestionScoredForJokers(q);
       Object.values(hostPlayers).forEach(p => {
         if (!p.pendingJokers) p.pendingJokers = { x2: false, shield: false };
@@ -3623,6 +3673,8 @@
         }
         p.lastDelta = 0;
         p.lastCorrect = false;
+        p.lastWrong = false;
+        p.didNotAnswer = false;
       });
 
       document.getElementById('host-q-progress').textContent = `Écran ${hostQIdx + 1} / ${hostQuiz.questions.length}`;
@@ -3654,7 +3706,7 @@
           if (cntEl) cntEl.textContent = hostPreviewLeft;
           if (barEl) barEl.style.width = `${(hostPreviewLeft / hostPreviewTotal) * 100}%`;
           if (hostPreviewLeft <= 3) playSFX('tick');
-          syncHostRemotes();
+          sendHostRemotesTick();
         } else {
           revealHostQuestionActions();
         }
@@ -3816,7 +3868,7 @@
       } else if (q.type === 'tf') {
         bodyHTML = `<div class="grid grid-cols-2 gap-4 w-full"><div class="kahoot-blue p-6 rounded-2xl font-black text-2xl text-center">VRAI</div><div class="kahoot-red p-6 rounded-2xl font-black text-2xl text-center">FAUX</div></div>`;
       } else if (q.type === 'pin') {
-        bodyHTML = `<div class="flex justify-center"><div class="relative inline-block rounded-2xl overflow-hidden border-2 border-white/20 bg-slate-900"><img src="${escapeHTML(q.mediaUrl)}" class="w-full max-w-[420px] max-h-[420px] object-contain block" /></div></div>`;
+        bodyHTML = `<div class="flex justify-center"><div class="relative inline-block rounded-2xl overflow-hidden border-2 border-white/20 bg-slate-900"><img id="host-pin-img" src="${escapeHTML(q.mediaUrl)}" class="w-full max-w-[420px] max-h-[420px] object-contain block" /></div></div>`;
       } else if (q.type === 'buzzer') {
         bodyHTML = `<div id="host-buzzer-zone" class="glass rounded-3xl p-10 text-center w-full max-w-xl mx-auto"><div class="text-6xl mb-3">🚨</div><p class="text-xl font-extrabold text-slate-200">En attente du premier Buzzer...</p></div>`;
       } else if (q.type === 'wordcloud' || q.type === 'open' || q.type === 'drawing') {
@@ -3903,20 +3955,15 @@
         p.streak++;
         p.lastDelta = delta;
         p.lastCorrect = true;
+        p.lastWrong = false;
         playSFX('correct');
-        if (p.conn?.open) {
-          const jEnabled = !!hostQuiz.rules?.jokers?.enabled;
-          p.conn.send({
-            type: 'feedback', correct: true, delta, score: p.score, streak: p.streak,
-            jokers: p.jokers, pendingJokers: p.pendingJokers || { x2: false, shield: false },
-            jokersEnabled: jEnabled, canPrearm: jEnabled && hasUpcomingScoredQuestion(hostQIdx + 1)
-          });
-        }
         finishCurrentQuestion();
       } else {
         const pen = p.activeJokers.shield ? 0 : (hostQuiz.rules.penalty || 0);
         p.score = Math.max(0, p.score - pen);
         if (!p.activeJokers.shield) p.streak = 0;
+        p.lastDelta = -pen;
+        p.lastWrong = true;
         hostBuzzerEliminated.add(p.id);
         playSFX('wrong');
         if (p.conn?.open) {
@@ -4008,7 +4055,7 @@
           const awarded = hostAwardedDrawings.has(a.playerId);
           return `
             <div class="glass-light rounded-2xl p-2.5 w-48 flex flex-col gap-2 animate-pop">
-              <img src="${a.value}" onclick="openDrawingLightbox('${escapeHTML(p?.name||'')}', '${a.value}')" class="w-full h-36 object-contain bg-white rounded-xl cursor-zoom-in" />
+              <img src="${a.value}" onclick="openPlayerDrawingLightbox('${a.playerId}')" class="w-full h-36 object-contain bg-white rounded-xl cursor-zoom-in" />
               <div class="flex items-center justify-between gap-1">
                 <span class="text-xs font-bold truncate">${p?.avatar||''} ${escapeHTML(p?.name||'')}</span>
                 <div class="flex gap-1">
@@ -4023,6 +4070,11 @@
     }
 
     window.moderateHostItem = (pid) => { hostHiddenItems.add(pid); renderHostLiveSubmissions(); syncHostRemotes(); };
+    window.openPlayerDrawingLightbox = (pid) => {
+      const ans = hostAnswers[pid];
+      const pl = hostPlayers[pid];
+      if (ans && ans.value) openDrawingLightbox(pl?.name || 'Joueur', ans.value);
+    };
     window.openDrawingLightbox = (author, src) => {
       document.getElementById('lightbox-author').textContent = 'Dessin de ' + author;
       document.getElementById('lightbox-img').src = src;
@@ -4050,6 +4102,18 @@
       p.lastCorrect = true;
       playSFX('correct');
       showToast(`+${pts} pts attribués à ${p.name} !`, 'success');
+      if (p.conn?.open && hostPhase === 'results') {
+        const ranked = Object.values(hostPlayers).sort((a, b) => b.score - a.score);
+        const rank = ranked.findIndex(x => x.id === p.id) + 1;
+        const jEnabled = !!hostQuiz.rules?.jokers?.enabled;
+        p.conn.send({
+          type: 'feedback', correct: true, neutral: false,
+          title: 'Dessin récompensé !',
+          delta: p.lastDelta, score: p.score, streak: p.streak, rank,
+          jokers: p.jokers, pendingJokers: p.pendingJokers || { x2: false, shield: false },
+          jokersEnabled: jEnabled, canPrearm: jEnabled && hasUpcomingScoredQuestion(hostQIdx + 1)
+        });
+      }
       renderHostLiveSubmissions();
       syncHostRemotes();
     };
@@ -4091,6 +4155,13 @@
 
       const sortedAns = Object.values(hostAnswers).sort((a, b) => a.timeMs - b.timeMs);
 
+      const isNonScoredType = base === 0 || ['poll', 'scale', 'nps', 'wordcloud', 'open'].includes(q.type);
+      const pinImgEl = q.type === 'pin' ? document.getElementById('host-pin-img') : null;
+      const pinAspect = (pinImgEl && pinImgEl.naturalWidth > 0 && pinImgEl.naturalHeight > 0)
+        ? (pinImgEl.naturalHeight / pinImgEl.naturalWidth)
+        : (q.pinAspect || 1);
+      const puzzleTotal = Math.max(1, (q.items || []).length);
+
       if (q.type !== 'buzzer' && q.type !== 'drawing') {
         sortedAns.forEach(ans => {
           const p = hostPlayers[ans.playerId];
@@ -4109,18 +4180,18 @@
             const arr = ans.value || [];
             let rightCount = 0;
             arr.forEach((origIdx, pos) => { if (origIdx === pos) rightCount++; });
-            if (q.scoringMode === 'exact') correctness = rightCount === 4 ? 1 : 0;
-            else correctness = rightCount / 4;
+            if (q.scoringMode === 'exact') correctness = rightCount === puzzleTotal ? 1 : 0;
+            else correctness = rightCount / puzzleTotal;
           } else if (q.type === 'pin') {
             const dx = (ans.value?.x ?? -100) - (q.targetX ?? 50);
-            const dy = (ans.value?.y ?? -100) - (q.targetY ?? 50);
+            const dy = ((ans.value?.y ?? -100) - (q.targetY ?? 50)) * pinAspect;
             const dist = Math.sqrt(dx * dx + dy * dy);
             const rad = q.radius ?? 10;
             if (dist <= rad) correctness = 1;
             else if (dist <= rad * 2) correctness = Math.max(0, 1 - (dist - rad) / rad) * 0.5;
           }
 
-          if (base === 0 || ['poll', 'scale', 'nps', 'wordcloud', 'open'].includes(q.type)) {
+          if (isNonScoredType) {
             p.lastCorrect = true; p.lastDelta = 0;
           } else if (correctness > 0) {
             let pts = Math.round(base * correctness * calculateSpeedFactor(ans.timeMs, q.timer));
@@ -4140,19 +4211,69 @@
           }
         });
 
-        const ranked = Object.values(hostPlayers).sort((a, b) => b.score - a.score);
-        const jEnabled = !!hostQuiz.rules?.jokers?.enabled;
-        const canPrearmNext = jEnabled && hasUpcomingScoredQuestion(hostQIdx + 1);
-        ranked.forEach((p, idx) => {
-          if (p.conn?.open) {
-            p.conn.send({
-              type: 'feedback', correct: p.lastCorrect, delta: p.lastDelta, score: p.score, streak: p.streak, rank: idx + 1,
-              jokers: p.jokers, pendingJokers: p.pendingJokers || { x2: false, shield: false },
-              jokersEnabled: jEnabled, canPrearm: canPrearmNext
-            });
-          }
-        });
+        // Réinitialisation de la série (et pénalité éventuelle) pour les joueurs qui n'ont pas répondu dans le temps imparti
+        if (!isNonScoredType) {
+          Object.values(hostPlayers).forEach(p => {
+            if (!hostAnswers[p.id]) {
+              const pen = p.activeJokers.shield ? 0 : (r.penalty || 0);
+              p.score = Math.max(0, p.score - pen);
+              if (!p.activeJokers.shield) p.streak = 0;
+              p.lastDelta = -pen;
+              p.lastCorrect = false;
+              p.didNotAnswer = true;
+            }
+          });
+        }
       }
+
+      // Envoyer le retour de résultats à TOUS les joueurs (y compris Buzzer et Dessin)
+      const ranked = Object.values(hostPlayers).sort((a, b) => b.score - a.score);
+      const jEnabled = !!hostQuiz.rules?.jokers?.enabled;
+      const canPrearmNext = jEnabled && hasUpcomingScoredQuestion(hostQIdx + 1);
+      ranked.forEach((p, idx) => {
+        if (!p.conn?.open) return;
+        let neutral = false, title = '', subtitle = '';
+        if (q.type === 'buzzer') {
+          if (p.lastCorrect) {
+            title = 'Bonne réponse !';
+          } else if (p.lastWrong) {
+            title = 'Mauvaise réponse';
+          } else {
+            neutral = true;
+            title = 'Question terminée';
+            subtitle = "Regardez le résultat sur l'écran principal";
+          }
+        } else if (q.type === 'drawing') {
+          if (hostAwardedDrawings.has(p.id)) {
+            title = 'Dessin récompensé !';
+          } else {
+            neutral = true;
+            title = 'Fin du temps !';
+            subtitle = "Regardez la galerie sur l'écran principal";
+          }
+        } else if (isNonScoredType) {
+          neutral = true;
+          title = hostAnswers[p.id] ? 'Réponse enregistrée !' : 'Temps écoulé';
+          subtitle = "Regardez les résultats sur l'écran principal";
+        } else if (p.didNotAnswer) {
+          title = 'Temps écoulé !';
+        }
+        p.conn.send({
+          type: 'feedback',
+          correct: !!p.lastCorrect,
+          neutral,
+          title,
+          subtitle,
+          delta: p.lastDelta || 0,
+          score: p.score,
+          streak: p.streak,
+          rank: idx + 1,
+          jokers: p.jokers,
+          pendingJokers: p.pendingJokers || { x2: false, shield: false },
+          jokersEnabled: jEnabled,
+          canPrearm: canPrearmNext
+        });
+      });
 
       renderHostResultsStage(q);
     };
@@ -4166,8 +4287,9 @@
         const counts = labels.map((_, i) => Object.values(hostAnswers).filter(a => Number(a.value) === i).length);
         const maxC = Math.max(1, ...counts);
         const colors = ['bg-red-500', 'bg-blue-500', 'bg-amber-500', 'bg-emerald-500'];
+        const gridColsCls = { 1: 'grid-cols-1', 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-4' }[labels.length] || 'grid-cols-2';
         resultBody = `
-          <div class="grid grid-cols-${labels.length} gap-4 items-end h-56 glass rounded-3xl p-6 w-full max-w-3xl mx-auto">
+          <div class="grid ${gridColsCls} gap-4 items-end h-56 glass rounded-3xl p-6 w-full max-w-3xl mx-auto">
             ${labels.map((lbl, i) => {
               const isCorr = q.type !== 'poll' && (q.correctIndices || []).includes(i);
               const h = Math.max(12, Math.round((counts[i] / maxC) * 100));
@@ -4924,7 +5046,21 @@
           const prevBox = document.getElementById('p-preview-jokers');
           if (prevBox && playerPreviewQ) prevBox.innerHTML = renderPlayerPreviewJokersBar(playerPreviewQ);
         } else if (playerScreenMode === 'question' && playerCurrentQ) {
-          renderPlayerQuestion(playerCurrentQ);
+          const qJokersBox = document.getElementById('p-question-jokers');
+          if (qJokersBox) {
+            qJokersBox.innerHTML = renderPlayerJokersBar(playerCurrentQ);
+            if (msg.joker === 'fifty') {
+              (playerActiveJokers.hiddenChoices || []).forEach(idx => {
+                const btn = document.querySelector(`[data-choice-idx="${idx}"]`);
+                if (btn) {
+                  btn.disabled = true;
+                  btn.classList.add('opacity-15');
+                }
+              });
+            }
+          } else {
+            renderPlayerQuestion(playerCurrentQ);
+          }
         }
       }
       else if (msg.type === 'buzzer_locked') {
@@ -4967,13 +5103,17 @@
         const stEl = document.getElementById('player-hdr-streak');
         if (msg.streak >= 2) { stEl.textContent = '🔥 ' + msg.streak; stEl.classList.remove('hidden'); }
         else stEl.classList.add('hidden');
+        const fbBg = msg.neutral ? 'glass border border-fuchsia-400/45' : (msg.correct ? 'bg-emerald-600' : 'bg-red-600');
+        const fbIcon = msg.neutral ? '👀' : (msg.correct ? '🎉' : '😢');
+        const fbTitle = msg.title || (msg.correct ? 'Bonne réponse !' : 'Mauvaise réponse');
         document.getElementById('player-stage').innerHTML = `
           <div class="space-y-4 animate-pop">
-            <div class="rounded-3xl p-8 text-center space-y-3 ${msg.correct ? 'bg-emerald-600' : 'bg-red-600'}">
-              <div class="text-6xl">${msg.correct ? '🎉' : '😢'}</div>
-              <h3 class="text-3xl font-black">${msg.correct ? 'Bonne réponse !' : 'Mauvaise réponse'}</h3>
-              <div class="text-2xl font-black">${msg.delta > 0 ? '+' + msg.delta : msg.delta} pts</div>
-              ${msg.rank ? `<p class="text-sm font-bold opacity-90">Vous êtes actuellement ${msg.rank}e</p>` : ''}
+            <div class="rounded-3xl p-8 text-center space-y-3 ${fbBg}">
+              <div class="text-6xl">${fbIcon}</div>
+              <h3 class="text-3xl font-black">${escapeHTML(fbTitle)}</h3>
+              ${msg.subtitle ? `<p class="text-sm text-slate-200 font-semibold">${escapeHTML(msg.subtitle)}</p>` : ''}
+              ${!msg.neutral ? `<div class="text-2xl font-black">${msg.delta > 0 ? '+' + msg.delta : msg.delta} pts</div>` : ''}
+              ${msg.rank ? `<p class="text-sm font-bold opacity-90">Vous êtes actuellement ${msg.rank}e (${msg.score} pts)</p>` : ''}
             </div>
             <div id="p-waiting-jokers">${renderPlayerWaitingJokersBar()}</div>
             ${renderPlayerReactionsBar("Réagissez aux résultats")}
@@ -5205,7 +5345,7 @@
     function renderPlayerQuestion(q) {
       const stage = document.getElementById('player-stage');
       const titleHTML = (q.title ? `<h3 class="text-center font-extrabold text-base mb-2.5">${escapeHTML(q.title)}</h3>` : '') + renderPlayerIllustrationHTML(q) + renderPlayerRichTextHTML(q);
-      const jokersHTML = renderPlayerJokersBar(q);
+      const jokersHTML = `<div id="p-question-jokers">${renderPlayerJokersBar(q)}</div>`;
       const colors = ['kahoot-red', 'kahoot-blue', 'kahoot-yellow', 'kahoot-green'];
       const shapes = ['▲', '◆', '●', '■'];
 
@@ -5223,7 +5363,7 @@
         stage.innerHTML = `${titleHTML}${jokersHTML}<div class="grid grid-cols-2 gap-3 flex-1">
           ${(q.choices||[]).map((c, i) => {
             const hidden = playerActiveJokers.hiddenChoices.includes(i);
-            return `<button onclick="sendPlayerAnswer(${i})" ${hidden ? 'disabled' : ''} class="${colors[i]} rounded-2xl p-4 flex flex-col items-center justify-center gap-2 font-black text-white min-h-[110px] btn-3d ${hidden ? 'opacity-15' : ''}">
+            return `<button data-choice-idx="${i}" onclick="sendPlayerAnswer(${i})" ${hidden ? 'disabled' : ''} class="${colors[i]} rounded-2xl p-4 flex flex-col items-center justify-center gap-2 font-black text-white min-h-[110px] btn-3d ${hidden ? 'opacity-15' : ''}">
               <span class="text-3xl">${shapes[i]}</span>
               ${q.title ? `<span class="text-xs font-bold leading-tight">${escapeHTML(c)}</span>` : ''}
             </button>`;
@@ -5236,7 +5376,7 @@
         </div>`;
       } else if (q.qType === 'short' || q.qType === 'wordcloud' || q.qType === 'open') {
         stage.innerHTML = `${titleHTML}${jokersHTML}<div class="glass rounded-3xl p-5 space-y-3">
-          <input id="p-text-ans" type="text" placeholder="Tapez votre réponse..." class="w-full px-4 py-3.5 rounded-xl bg-slate-900 border border-white/20 font-bold text-base" />
+          <input id="p-text-ans" type="text" placeholder="Tapez votre réponse..." onkeydown="if(event.key==='Enter') sendPlayerAnswer(this.value)" class="w-full px-4 py-3.5 rounded-xl bg-slate-900 border border-white/20 font-bold text-base" />
           <button onclick="sendPlayerAnswer(document.getElementById('p-text-ans').value)" class="w-full py-3.5 rounded-xl bg-fuchsia-600 font-black btn-3d">Envoyer ▶</button>
         </div>`;
       } else if (q.qType === 'slider') {
@@ -5325,7 +5465,7 @@
       if (t < 0 || t >= playerPuzzleOrder.length) return;
       [playerPuzzleOrder[idx], playerPuzzleOrder[t]] = [playerPuzzleOrder[t], playerPuzzleOrder[idx]];
       const titleHTML = (playerCurrentQ.title ? `<h3 class="text-center font-extrabold text-base mb-2.5">${escapeHTML(playerCurrentQ.title)}</h3>` : '') + renderPlayerIllustrationHTML(playerCurrentQ) + renderPlayerRichTextHTML(playerCurrentQ);
-      renderPlayerPuzzleUI(titleHTML + renderPlayerJokersBar(playerCurrentQ));
+      renderPlayerPuzzleUI(titleHTML + `<div id="p-question-jokers">${renderPlayerJokersBar(playerCurrentQ)}</div>`);
     };
 
     window.placePlayerPin = (e) => {
@@ -5385,6 +5525,10 @@
 
     window.sendPlayerAnswer = (val) => {
       if (playerHasAnswered || playerBuzzerEliminated || !playerConn?.open) return;
+      if (['short', 'wordcloud', 'open'].includes(playerCurrentQ?.qType) && (!val || !String(val).trim())) {
+        showToast('Tapez une réponse avant d\'envoyer.', 'warn');
+        return;
+      }
       playerHasAnswered = true;
       playerConn.send({ type: 'answer', playerId: playerProfile.id, value: val });
       if (playerCurrentQ?.qType !== 'buzzer') {
@@ -5474,6 +5618,19 @@
           } else if (msg.type === 'remote_state') {
             remoteState = msg.state;
             renderRemotePresenterUI(false);
+          } else if (msg.type === 'remote_tick') {
+            if (remoteState) {
+              remoteState.timeLeft = msg.timeLeft;
+              remoteState.timerTotal = msg.timerTotal;
+              remoteState.previewLeft = msg.previewLeft;
+              remoteState.previewTotal = msg.previewTotal;
+              const tEl = document.getElementById('remote-timer-val');
+              if (tEl) tEl.textContent = msg.timerTotal > 0 ? `${msg.timeLeft}s` : '∞';
+              const pCnt = document.getElementById('remote-preview-count');
+              const pBar = document.getElementById('remote-preview-bar');
+              if (pCnt) pCnt.textContent = msg.previewLeft;
+              if (pBar && msg.previewTotal > 0) pBar.style.width = `${Math.max(0, Math.min(100, (msg.previewLeft / msg.previewTotal) * 100))}%`;
+            }
           } else if (msg.type === 'remote_host_closed') {
             teardownRemotePeer();
             showToast('Le PC diffuseur a fermé la partie.', 'info');
@@ -5568,7 +5725,9 @@
       sendRemoteCmd('jump_question', { idx });
     };
 
-    window.remoteConfirmKick = (pid, name) => {
+    window.remoteConfirmKick = (pid) => {
+      const pl = (remoteState?.players || []).find(x => x.id === pid);
+      const name = pl?.name || 'ce joueur';
       showConfirmModal('Expulser ce joueur ?', `Expulser « ${name} » de la partie en cours ?`, () => {
         sendRemoteCmd('kick_player', { playerId: pid });
       });
@@ -5766,7 +5925,7 @@
             </div>
             <div class="flex flex-wrap gap-2 min-h-[48px]">
               ${s.players.map(p => `
-                <button type="button" onclick="remoteConfirmKick('${p.id}', '${escapeHTML(p.name).replace(/'/g, '&#39;')}')"
+                <button type="button" onclick="remoteConfirmKick('${p.id}')"
                   class="px-3 py-1.5 rounded-xl glass-light hover:bg-red-500/30 font-bold text-xs flex items-center gap-1.5">
                   <span>${p.avatar}</span><span>${escapeHTML(p.name)}</span>
                 </button>
