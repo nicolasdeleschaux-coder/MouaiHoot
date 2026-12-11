@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="fr">
-<head><script type='text/javascript' nonce='d2MtxnOr6TnTMFIirqvasQ==' src='https://contribution.usercontent.google.com/pbwHiTpRWOvaYFCXrkaHlySDmvoknGfxYkmuMx9p-GBSuW5DXavbAhg7iC_6FmfUCEktlCZmO0b0D7uMTHJ2lv9g229s3Tl77Fqjnm2TrIyRepWvlI6Nn2u-b2X8I6vbsjqMBotEuJX9D8SnLOw1YR9owfxFDEz2WMLZJUXfN8I9Zf2bRx2sBrpUTdZxbpgogyKk3PXSVYwrT2Gf2kXmkkN_x_2_9Qyc8JaAU1ue7YF8Lqas4yx0txdOrRSKOvm-CvWPGhyckLKohSDUneiDlCxIe-OibsSAekSKKmADJL68L4zX7N4RKS7iiZ79S0nE5SpT3vyALBmTSaYYVLQQo3wz4ymLFlq9NhTCPzclBPqNX_UcjA5K7Bys9HDjDR7rnWzxvvY-HJt6dfoO9T83W83Bv_1TrDOgppDdeNdF8D5KO3oik0SorZcl6anQcP69X8bPZi8eNwNVoXGvtWdw2NP-viy7zHaPsiJTALVrc5tqrUiTvNWSUcgmKeTYsQcfxPdGKs19E9DZD_KVUeVl4yY3Og-YLW-dmMKrDEfgE-uHqUE_j_Q4htLo0RjI7w31wLe14CQ8MQevWBLoDfwLrWPPSrXTb5i-Pr578WGXVoeSvbI_WXZ_ZVcEm2qmHv_dEDYVOljXddkxx1nFK_PzZ_HhLACV_5R-kMAxqvDFVgiCpbW4_qcaKIZxySpObjfp-UPdUbUq31KV2AKtHQ'></script>
+<head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>MouaHoot! v4.4.4 — Quiz Interactif Temps Réel</title>
+  <title>MouaHoot! v4.4.6 — Quiz Interactif Temps Réel</title>
 
   <!-- Tailwind CSS & Google Fonts (Inter) -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -311,7 +311,7 @@
 
       <div class="glass-light rounded-xl p-3 text-[11px] text-slate-300 space-y-1">
         <div class="font-bold text-fuchsia-300">Colonnes reconnues :</div>
-        <code class="block text-[10px] text-slate-200 break-all">type;titre;chrono;pointsMult;choix1;choix2;choix3;choix4;bonnesReponses;reponsesAcceptees;min;max;cible;marge;mediaType;mediaUrl;attente</code>
+        <code class="block text-[10px] text-slate-200 break-all">type;titre;chrono;pointsMult;choix1;choix2;choix3;choix4;bonnesReponses;reponsesAcceptees;min;max;cible;marge;mediaType;mediaUrl;attente;illustrationUrl;explicationTexte;explicationMediaType;explicationMediaUrl</code>
         <p class="text-slate-400">Types : <code>qcm, tf, short, slider, puzzle, pin, buzzer, drawing, poll, scale, nps, wordcloud, open, slide</code>. Pour <code>bonnesReponses</code> : numéros 1 à 4 séparés par virgule (ex: <code>1</code> ou <code>1,3</code>).</p>
       </div>
     </div>
@@ -588,8 +588,8 @@
     import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // ==================== VERSION & BUILD CONSTANTS ====================
-    const APP_VERSION = "v4.4.4";
-    const APP_BUILD_DATE = "10/12/2026 à 23:05";
+    const APP_VERSION = "v4.4.6";
+    const APP_BUILD_DATE = "11/12/2026 à 18:21";
     document.getElementById("app-version-badge").textContent = `MouaHoot! ${APP_VERSION} • Code du ${APP_BUILD_DATE}`;
 
     // Configuration PeerJS robuste partagée (STUN Google + Twilio)
@@ -659,7 +659,7 @@
     let hostPin = null;
     let hostQuiz = null;
     const QUESTION_PREVIEW_SECONDS = 5;
-    let hostPhase = 'lobby'; // lobby | preview | question | results | leaderboard | podium
+    let hostPhase = 'lobby'; // lobby | preview | question | results | explanation | leaderboard | podium
     let hostQIdx = 0;
     let hostTimer = null;
     let hostPreviewTimer = null;
@@ -796,8 +796,10 @@
 
     function startBgMusic(mode = 'lobby') {
       if (hostMuted) { stopBgMusic(true); return; }
-      const q = (hostPhase === 'question' || hostPhase === 'preview') ? hostQuiz?.questions?.[hostQIdx] : null;
-      const qHasSoundMedia = q && (q.mediaType === 'audio' || q.mediaType === 'video' || q.mediaType === 'youtube') && q.mediaUrl;
+      const q = (hostPhase === 'question' || hostPhase === 'preview' || hostPhase === 'explanation') ? hostQuiz?.questions?.[hostQIdx] : null;
+      const qHasSoundMedia = q && (hostPhase === 'explanation'
+        ? ((q.explanationMediaType === 'video' || q.explanationMediaType === 'youtube') && q.explanationMediaUrl)
+        : ((q.mediaType === 'audio' || q.mediaType === 'video' || q.mediaType === 'youtube') && q.mediaUrl));
       if (qHasSoundMedia) {
         stopBgMusic(true);
         return;
@@ -828,6 +830,11 @@
       if (hostMuted) stopBgMusic(true);
       else if (hostPhase === 'lobby') startBgMusic('lobby');
       else if (hostPhase === 'question' || hostPhase === 'preview') startBgMusic('question');
+      else if (hostPhase === 'explanation') {
+        const curQ = hostQuiz?.questions?.[hostQIdx];
+        const explHasVideo = curQ && (curQ.explanationMediaType === 'video' || curQ.explanationMediaType === 'youtube') && curQ.explanationMediaUrl;
+        if (!explHasVideo && extractYoutubeId(hostQuiz?.rules?.ambientYoutubeUrl)) startBgMusic('lobby');
+      }
       else if (extractYoutubeId(hostQuiz?.rules?.ambientYoutubeUrl)) startBgMusic('lobby');
     };
 
@@ -899,23 +906,31 @@
     function buildDemoQuiz() {
       return {
         id: 'quiz_' + Date.now(),
-        title: 'Quiz Démo Complet (14 modes — v4.4.4)',
+        title: 'Quiz Démo Complet (14 modes — v4.4.6)',
         updatedAt: Date.now(),
         rules: defaultRules(),
         questions: [
           {
-            id: 'q1', type: 'slide', title: 'Bienvenue dans le Quiz Démo MouaHoot! v4.4.4 🎯',
+            id: 'q1', type: 'slide', title: 'Bienvenue dans le Quiz Démo MouaHoot! v4.4.6 🎯',
             body: 'Ce quiz vous permet de tester les 14 types d\'écrans disponibles : QCM, Vrai/Faux, Réponse courte, Curseur, Puzzle, Place le pin\'s, Buzzer, Dessin, Sondage, Échelles, Nuage de mots et Question ouverte.',
             timer: 0, pointsMult: 0, mediaType: 'none', mediaUrl: ''
           },
           {
             id: 'q2', type: 'qcm', title: 'Quelle planète est surnommée la « Planète Rouge » ?',
             choices: ['Vénus', 'Mars', 'Jupiter', 'Mercure'], correctIndices: [1],
-            timer: 20, pointsMult: 1, mediaType: 'none', mediaUrl: ''
+            timer: 20, pointsMult: 1, mediaType: 'none', mediaUrl: '',
+            explanationEnabled: true,
+            explanationTitle: 'Pourquoi Mars est-elle rouge ?',
+            explanationText: 'Sa surface est recouverte de poussières riches en oxyde de fer (de la rouille !), qui lui donnent cette teinte rouge-orangé visible même à l\'œil nu depuis la Terre.',
+            explanationMediaType: 'none', explanationMediaUrl: '', explanationShowOnMobile: true
           },
           {
             id: 'q3', type: 'tf', title: 'La Grande Muraille de Chine est visible à l\'œil nu depuis la Lune.',
-            correctIndices: [1], timer: 15, pointsMult: 1, mediaType: 'none', mediaUrl: ''
+            correctIndices: [1], timer: 15, pointsMult: 1, mediaType: 'none', mediaUrl: '',
+            explanationEnabled: true,
+            explanationTitle: 'Idée reçue !',
+            explanationText: 'C\'est un mythe tenace : la Grande Muraille mesure seulement quelques mètres de large et se fond dans la couleur du sol. Les astronautes des missions Apollo ont confirmé qu\'on ne distingue aucune construction humaine depuis la Lune.',
+            explanationMediaType: 'none', explanationMediaUrl: '', explanationShowOnMobile: true
           },
           {
             id: 'q4', type: 'short', title: 'Quelle est la capitale de l\'Italie ?',
@@ -1105,7 +1120,7 @@
         updatedAt: Date.now(),
         rules: defaultRules(),
         questions: [
-          { id: 'q_' + Date.now(), type: 'qcm', title: 'Votre première question ?', choices: ['Réponse A', 'Réponse B', 'Réponse C', 'Réponse D'], correctIndices: [0], timer: 20, previewTime: QUESTION_PREVIEW_SECONDS, pointsMult: 1, mediaType: 'none', mediaUrl: '' }
+          { id: 'q_' + Date.now(), type: 'qcm', title: 'Votre première question ?', choices: ['Réponse A', 'Réponse B', 'Réponse C', 'Réponse D'], correctIndices: [0], timer: 20, previewTime: QUESTION_PREVIEW_SECONDS, pointsMult: 1, mediaType: 'none', mediaUrl: '', illustrationUrl: '', showIllustrationOnMobile: true, explanationEnabled: false, explanationTitle: '', explanationText: '', explanationMediaType: 'none', explanationMediaUrl: '', explanationShowOnMobile: true }
         ]
       };
       await saveQuizDoc(q);
@@ -1199,18 +1214,51 @@
       return Math.max(0, Math.min(60, Math.round(Number(val))));
     }
 
+    function getQuestionIllustration(q) {
+      if (!q) return '';
+      if (q.illustrationUrl && String(q.illustrationUrl).trim()) return String(q.illustrationUrl).trim();
+      if (q.type !== 'pin' && q.mediaType === 'image' && q.mediaUrl && String(q.mediaUrl).trim()) return String(q.mediaUrl).trim();
+      return '';
+    }
+
+    function getQuestionIllustrationForMobile(q) {
+      if (!q || q.showIllustrationOnMobile === false) return '';
+      return getQuestionIllustration(q);
+    }
+
+    function isQuestionExplanationOpenInStudio(q) {
+      if (!q || q.type === 'slide') return false;
+      if (q.explanationEnabled === true) return true;
+      if (q.explanationEnabled === false) return false;
+      return Boolean((q.explanationText && String(q.explanationText).trim()) || (q.explanationMediaType && q.explanationMediaType !== 'none' && q.explanationMediaUrl && String(q.explanationMediaUrl).trim()));
+    }
+
+    function hasQuestionExplanation(q) {
+      if (!q || q.type === 'slide') return false;
+      if (q.explanationEnabled === false) return false;
+      const hasText = Boolean(q.explanationText && String(q.explanationText).trim());
+      const hasMedia = Boolean(q.explanationMediaType && q.explanationMediaType !== 'none' && q.explanationMediaUrl && String(q.explanationMediaUrl).trim());
+      return hasText || hasMedia;
+    }
+
     function quizToCSVString(quiz) {
-      const header = 'type;titre;chrono;pointsMult;choix1;choix2;choix3;choix4;bonnesReponses;reponsesAcceptees;min;max;cible;marge;mediaType;mediaUrl;attente';
+      const header = 'type;titre;chrono;pointsMult;choix1;choix2;choix3;choix4;bonnesReponses;reponsesAcceptees;min;max;cible;marge;mediaType;mediaUrl;attente;illustrationUrl;explicationTexte;explicationMediaType;explicationMediaUrl';
       const rows = (quiz.questions || []).map(q => {
         const ch = q.type === 'puzzle' ? (q.items || []) : (q.choices || []);
         const corr = (q.correctIndices || []).map(i => i + 1).join(',');
         const accepted = q.type === 'slide' ? (q.body || '') : (q.acceptedAnswers || '');
         const mediaUrlSafe = (q.mediaUrl && q.mediaUrl.startsWith('data:')) ? '' : (q.mediaUrl || '');
+        const illuUrlSafe = (q.illustrationUrl && q.illustrationUrl.startsWith('data:')) ? '' : (q.illustrationUrl || '');
+        const explActive = hasQuestionExplanation(q);
+        const explText = explActive ? (q.explanationText || '') : '';
+        const explMediaType = explActive ? (q.explanationMediaType || 'none') : 'none';
+        const explMediaUrlSafe = explActive && q.explanationMediaUrl && !q.explanationMediaUrl.startsWith('data:') ? q.explanationMediaUrl : '';
         return [
           q.type, q.title || '', q.timer ?? 20, q.pointsMult ?? 1,
           ch[0] || '', ch[1] || '', ch[2] || '', ch[3] || '',
           corr, accepted, q.min ?? '', q.max ?? '', q.target ?? '', q.tolerance ?? '',
-          q.mediaType || 'none', mediaUrlSafe, getQuestionPreviewSeconds(q)
+          q.mediaType || 'none', mediaUrlSafe, getQuestionPreviewSeconds(q), illuUrlSafe,
+          explText, explMediaType, explMediaUrlSafe
         ].map(csvEscape).join(';');
       });
       return '\uFEFF' + [header, ...rows].join('\n');
@@ -1305,7 +1353,17 @@
                   ? Math.max(0, Math.min(60, Math.round(Number(rawPreview))))
                   : QUESTION_PREVIEW_SECONDS);
 
-            const qObj = { id: 'q_' + Date.now() + '_' + i, type, title, timer, previewTime, pointsMult, mediaType, mediaUrl };
+            const illustrationUrl = cols[17] || '';
+            const explanationText = cols[18] || '';
+            const rawExplMediaType = (cols[19] || 'none').toLowerCase().trim();
+            const explanationMediaType = ['none', 'image', 'youtube', 'video'].includes(rawExplMediaType) ? rawExplMediaType : 'none';
+            const explanationMediaUrl = cols[20] || '';
+            const explanationEnabled = type !== 'slide' && Boolean(explanationText.trim() || (explanationMediaType !== 'none' && explanationMediaUrl.trim()));
+            const qObj = {
+              id: 'q_' + Date.now() + '_' + i, type, title, timer, previewTime, pointsMult,
+              mediaType, mediaUrl, illustrationUrl, showIllustrationOnMobile: true,
+              explanationEnabled, explanationTitle: '', explanationText, explanationMediaType, explanationMediaUrl, explanationShowOnMobile: true
+            };
             if (type === 'qcm' || type === 'poll') {
               qObj.choices = [c1, c2, c3, c4].filter((x, idx) => x !== '' || idx < 2);
               if (type === 'qcm') {
@@ -1423,7 +1481,7 @@
         item.onclick = () => { selectedQIndex = idx; renderStudioAll(); };
         item.innerHTML = `
           <div class="flex items-center justify-between gap-1 mb-1">
-            <span class="text-[11px] font-extrabold text-fuchsia-300">${idx + 1}. ${TYPE_LABELS[q.type] || q.type}</span>
+            <span class="text-[11px] font-extrabold text-fuchsia-300">${idx + 1}. ${TYPE_LABELS[q.type] || q.type}${getQuestionIllustration(q) ? ' <span title="Illustration ajoutée">🖼️</span>' : ''}${hasQuestionExplanation(q) ? ' <span title="Complément après réponse activé">💡</span>' : ''}</span>
             <div class="flex items-center gap-1" onclick="event.stopPropagation()">
               <button onclick="moveStudioQ(${idx}, -1)" class="px-1 text-[10px] hover:text-white text-slate-400" title="Monter">▲</button>
               <button onclick="moveStudioQ(${idx}, 1)" class="px-1 text-[10px] hover:text-white text-slate-400" title="Descendre">▼</button>
@@ -1474,7 +1532,7 @@
     };
 
     window.addQuestionOfType = (type) => {
-      const base = { id: 'q_' + Date.now(), type, title: '', timer: 20, previewTime: type === 'slide' ? 0 : QUESTION_PREVIEW_SECONDS, pointsMult: 1, mediaType: 'none', mediaUrl: '' };
+      const base = { id: 'q_' + Date.now(), type, title: '', timer: 20, previewTime: type === 'slide' ? 0 : QUESTION_PREVIEW_SECONDS, pointsMult: 1, mediaType: 'none', mediaUrl: '', illustrationUrl: '', showIllustrationOnMobile: true, explanationEnabled: false, explanationTitle: '', explanationText: '', explanationMediaType: 'none', explanationMediaUrl: '', explanationShowOnMobile: true };
       if (type === 'qcm') Object.assign(base, { title: 'Nouvelle question QCM ?', choices: ['Option 1', 'Option 2', 'Option 3', 'Option 4'], correctIndices: [0] });
       else if (type === 'tf') Object.assign(base, { title: 'Vrai ou Faux ?', correctIndices: [0], timer: 15 });
       else if (type === 'poll') Object.assign(base, { title: 'Votre avis ?', choices: ['Choix A', 'Choix B', 'Choix C', 'Choix D'], pointsMult: 0 });
@@ -1497,31 +1555,202 @@
       renderStudioAll();
     };
 
-    // Compress local image to fit Firestore & PeerJS smoothly
-    window.handleStudioLocalImage = (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
+    // Compress image file to fit Firestore & PeerJS smoothly
+    function compressImageFileToDataUrl(file, maxW = 640, maxH = 480, quality = 0.72, onDone) {
+      if (!file || !file.type.startsWith('image/')) {
+        showToast('Veuillez choisir un fichier image (JPG, PNG, WebP, GIF).', 'warn');
+        return;
+      }
       const reader = new FileReader();
       reader.onload = (ev) => {
         const img = new Image();
         img.onload = () => {
           const canvas = document.createElement('canvas');
-          const maxW = 720;
-          const scale = Math.min(1, maxW / img.width);
-          canvas.width = img.width * scale;
-          canvas.height = img.height * scale;
+          const scale = Math.min(1, maxW / img.width, maxH / img.height);
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
           canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-          const q = editingQuiz.questions[selectedQIndex];
-          q.mediaType = 'image';
-          q.mediaUrl = canvas.toDataURL('image/jpeg', 0.72);
-          markStudioDirty();
-          renderStudioEditor();
-          showToast('Image compressée et ajoutée !', 'success');
+          onDone(canvas.toDataURL('image/jpeg', quality));
         };
+        img.onerror = () => showToast('Impossible de lire cette image.', 'error');
         img.src = ev.target.result;
       };
       reader.readAsDataURL(file);
+    }
+
+    window.handleStudioLocalImage = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      compressImageFileToDataUrl(file, 720, 720, 0.72, (dataUrl) => {
+        const q = editingQuiz.questions[selectedQIndex];
+        if (!q) return;
+        q.mediaType = 'image';
+        q.mediaUrl = dataUrl;
+        markStudioDirty();
+        renderStudioEditor();
+        renderStudioList();
+        showToast('Image compressée et ajoutée !', 'success');
+      });
+      e.target.value = '';
     };
+
+    window.handleStudioIllustrationFile = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      compressImageFileToDataUrl(file, 640, 480, 0.70, (dataUrl) => {
+        const q = editingQuiz.questions[selectedQIndex];
+        if (!q) return;
+        q.illustrationUrl = dataUrl;
+        if (q.showIllustrationOnMobile === undefined) q.showIllustrationOnMobile = true;
+        markStudioDirty();
+        renderStudioEditor();
+        renderStudioList();
+        showToast('Illustration ajoutée à cette question !', 'success');
+      });
+      e.target.value = '';
+    };
+
+    window.handleStudioIllustrationDrop = (e) => {
+      e.preventDefault();
+      const file = e.dataTransfer?.files?.[0];
+      if (!file) return;
+      compressImageFileToDataUrl(file, 640, 480, 0.70, (dataUrl) => {
+        const q = editingQuiz.questions[selectedQIndex];
+        if (!q) return;
+        q.illustrationUrl = dataUrl;
+        if (q.showIllustrationOnMobile === undefined) q.showIllustrationOnMobile = true;
+        markStudioDirty();
+        renderStudioEditor();
+        renderStudioList();
+        showToast('Illustration importée par glisser-déposer !', 'success');
+      });
+    };
+
+    window.updateQuestionIllustrationUrl = (val) => {
+      const q = editingQuiz?.questions?.[selectedQIndex];
+      if (!q) return;
+      q.illustrationUrl = String(val || '').trim();
+      if (q.showIllustrationOnMobile === undefined) q.showIllustrationOnMobile = true;
+      markStudioDirty();
+      const prev = document.getElementById('studio-illu-preview');
+      const wrap = document.getElementById('studio-illu-preview-wrap');
+      if (prev && wrap) {
+        if (q.illustrationUrl) {
+          prev.src = q.illustrationUrl;
+          wrap.classList.remove('hidden');
+        } else {
+          wrap.classList.add('hidden');
+        }
+      }
+      renderStudioList();
+    };
+
+    window.clearQuestionIllustration = () => {
+      const q = editingQuiz?.questions?.[selectedQIndex];
+      if (!q) return;
+      q.illustrationUrl = '';
+      if (q.type !== 'pin' && q.mediaType === 'image') {
+        q.mediaType = 'none';
+        q.mediaUrl = '';
+      }
+      markStudioDirty();
+      renderStudioEditor();
+      renderStudioList();
+      showToast('Illustration retirée.', 'info');
+    };
+
+    window.toggleQuestionExplanation = (enabled) => {
+      const q = editingQuiz?.questions?.[selectedQIndex];
+      if (!q) return;
+      q.explanationEnabled = !!enabled;
+      if (q.explanationMediaType === undefined) q.explanationMediaType = 'none';
+      if (q.explanationShowOnMobile === undefined) q.explanationShowOnMobile = true;
+      markStudioDirty();
+      renderStudioEditor();
+      renderStudioList();
+    };
+
+    window.handleStudioExplanationFile = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      compressImageFileToDataUrl(file, 640, 480, 0.70, (dataUrl) => {
+        const q = editingQuiz?.questions?.[selectedQIndex];
+        if (!q) return;
+        q.explanationEnabled = true;
+        q.explanationMediaType = 'image';
+        q.explanationMediaUrl = dataUrl;
+        if (q.explanationShowOnMobile === undefined) q.explanationShowOnMobile = true;
+        markStudioDirty();
+        renderStudioEditor();
+        renderStudioList();
+        showToast('Image explicative ajoutée !', 'success');
+      });
+      e.target.value = '';
+    };
+
+    window.handleStudioExplanationDrop = (e) => {
+      e.preventDefault();
+      const file = e.dataTransfer?.files?.[0];
+      if (!file) return;
+      compressImageFileToDataUrl(file, 640, 480, 0.70, (dataUrl) => {
+        const q = editingQuiz?.questions?.[selectedQIndex];
+        if (!q) return;
+        q.explanationEnabled = true;
+        q.explanationMediaType = 'image';
+        q.explanationMediaUrl = dataUrl;
+        if (q.explanationShowOnMobile === undefined) q.explanationShowOnMobile = true;
+        markStudioDirty();
+        renderStudioEditor();
+        renderStudioList();
+        showToast('Image explicative importée par glisser-déposer !', 'success');
+      });
+    };
+
+    window.clearQuestionExplanationMedia = () => {
+      const q = editingQuiz?.questions?.[selectedQIndex];
+      if (!q) return;
+      q.explanationMediaType = 'none';
+      q.explanationMediaUrl = '';
+      markStudioDirty();
+      renderStudioEditor();
+      renderStudioList();
+      showToast('Média explicatif retiré.', 'info');
+    };
+
+    window.openIllustrationZoom = (src, title = 'Illustration') => {
+      if (!src) return;
+      document.getElementById('lightbox-author').textContent = title;
+      document.getElementById('lightbox-img').src = src;
+      const lb = document.getElementById('drawing-lightbox');
+      lb.classList.remove('hidden'); lb.classList.add('flex');
+    };
+
+    // Coller une image depuis le presse-papiers (Ctrl+V) directement dans le Studio
+    window.addEventListener('paste', (e) => {
+      const studioEl = document.getElementById('view-studio');
+      if (!studioEl || studioEl.classList.contains('hidden') || !editingQuiz) return;
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.type && item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          if (file) {
+            e.preventDefault();
+            compressImageFileToDataUrl(file, 640, 480, 0.70, (dataUrl) => {
+              const q = editingQuiz.questions[selectedQIndex];
+              if (!q) return;
+              q.illustrationUrl = dataUrl;
+              if (q.showIllustrationOnMobile === undefined) q.showIllustrationOnMobile = true;
+              markStudioDirty();
+              renderStudioEditor();
+              renderStudioList();
+              showToast('Illustration collée depuis le presse-papiers !', 'success');
+            });
+            break;
+          }
+        }
+      }
+    });
 
     function renderStudioEditor() {
       const container = document.getElementById('studio-center');
@@ -1658,6 +1887,36 @@
             class="w-full px-4 py-3.5 rounded-2xl bg-slate-900/80 border border-white/15 text-lg font-extrabold focus:border-fuchsia-400 focus:outline-none"
             oninput="updateQField('title', this.value); renderStudioList();" />
 
+          <!-- Dedicated Illustration Block (v4.4.5) -->
+          <div class="glass-light rounded-2xl p-3.5 space-y-2.5 border border-cyan-400/25"
+            ondragover="event.preventDefault()" ondrop="handleStudioIllustrationDrop(event)">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-extrabold text-cyan-200">🖼️ Illustration de la question <span class="text-[10px] font-normal text-slate-400">(PC, URL, glisser-déposer ou Ctrl+V)</span></span>
+              <div class="flex items-center gap-2">
+                <label class="text-xs px-2.5 py-1.5 rounded-lg bg-cyan-500/25 hover:bg-cyan-500/40 border border-cyan-400/40 text-cyan-100 cursor-pointer font-bold">
+                  📁 Importer image
+                  <input type="file" accept="image/*" class="hidden" onchange="handleStudioIllustrationFile(event)" />
+                </label>
+                ${getQuestionIllustration(q) ? `<button type="button" onclick="clearQuestionIllustration()" class="text-xs px-2.5 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/35 text-red-200 font-bold">🗑️ Retirer</button>` : ''}
+              </div>
+            </div>
+            <input type="url" value="${escapeHTML(q.illustrationUrl && !q.illustrationUrl.startsWith('data:') ? q.illustrationUrl : '')}"
+              placeholder="${q.illustrationUrl && q.illustrationUrl.startsWith('data:') ? 'Image importée depuis le PC (collez une URL pour la remplacer)' : 'Collez le lien d\'une image (https://...) ou glissez un fichier ici...'}"
+              class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-white/15 focus:border-cyan-400 focus:outline-none text-xs"
+              oninput="updateQuestionIllustrationUrl(this.value)"
+              onchange="renderStudioEditor(); renderStudioList();" />
+            <div id="studio-illu-preview-wrap" class="${getQuestionIllustration(q) ? '' : 'hidden'} space-y-2 pt-1">
+              <img id="studio-illu-preview" src="${escapeHTML(getQuestionIllustration(q))}" alt="Illustration"
+                onclick="openIllustrationZoom(this.src, 'Illustration de la question')"
+                class="max-h-44 rounded-xl mx-auto object-contain shadow-lg border border-white/15 cursor-zoom-in bg-slate-950/40" />
+              <label class="flex items-center justify-center gap-2 text-xs text-slate-300 cursor-pointer">
+                <input type="checkbox" ${q.showIllustrationOnMobile !== false ? 'checked' : ''} class="w-4 h-4 accent-cyan-400"
+                  onchange="updateQField('showIllustrationOnMobile', this.checked)" />
+                <span>Afficher aussi cette illustration sur les smartphones</span>
+              </label>
+            </div>
+          </div>
+
           <!-- Media Block -->
           <div class="glass-light rounded-2xl p-3.5 space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1688,6 +1947,86 @@
           </div>
 
           ${typeHTML}
+
+          ${q.type !== 'slide' ? (() => {
+            const explOpen = isQuestionExplanationOpenInStudio(q);
+            const explType = q.explanationMediaType || 'none';
+            const explUrl = q.explanationMediaUrl || '';
+            return `
+              <!-- Optional Post-Answer Explanation Block (v4.4.6) -->
+              <div class="glass-light rounded-2xl p-3.5 space-y-3 border ${explOpen ? 'border-amber-400/45 bg-amber-500/5' : 'border-white/10'}"
+                ondragover="event.preventDefault()" ondrop="handleStudioExplanationDrop(event)">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <span class="text-xs font-extrabold text-amber-300">💡 Complément après réponse <span class="text-[10px] font-normal text-slate-400">(facultatif)</span></span>
+                    <p class="text-[11px] text-slate-400">Texte, image ou vidéo affiché juste après les réponses des joueurs pour étayer la bonne réponse.</p>
+                  </div>
+                  <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-bold shrink-0">
+                    <input type="checkbox" ${explOpen ? 'checked' : ''} class="w-4 h-4 accent-amber-400"
+                      onchange="toggleQuestionExplanation(this.checked)" />
+                    <span>Activer</span>
+                  </label>
+                </div>
+
+                ${explOpen ? `
+                  <div class="space-y-3 pt-2 border-t border-white/10">
+                    <div>
+                      <label class="block text-[11px] font-bold text-slate-300 mb-1">Titre du complément (optionnel)</label>
+                      <input type="text" value="${escapeHTML(q.explanationTitle || '')}" placeholder="Ex: Le saviez-vous ? / Explication"
+                        class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-white/15 focus:border-amber-400 focus:outline-none text-xs font-bold"
+                        oninput="updateQField('explanationTitle', this.value)" />
+                    </div>
+
+                    <div>
+                      <label class="block text-[11px] font-bold text-slate-300 mb-1">📝 Texte explicatif (optionnel)</label>
+                      <textarea rows="3" placeholder="Ajoutez une anecdote, un détail historique ou une explication pour étayer la réponse..."
+                        class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-white/15 focus:border-amber-400 focus:outline-none text-xs"
+                        oninput="updateQField('explanationText', this.value); renderStudioList();">${escapeHTML(q.explanationText || '')}</textarea>
+                    </div>
+
+                    <div class="space-y-2">
+                      <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-[11px] font-bold text-amber-200">🎬 Image ou vidéo d'explication (optionnel)</span>
+                        <div class="flex items-center gap-2">
+                          <select class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-900 border border-white/15"
+                            onchange="updateQField('explanationMediaType', this.value); renderStudioEditor(); renderStudioList();">
+                            <option value="none" ${explType==='none'?'selected':''}>Aucun média</option>
+                            <option value="image" ${explType==='image'?'selected':''}>Image (URL ou fichier PC)</option>
+                            <option value="youtube" ${explType==='youtube'?'selected':''}>Vidéo YouTube</option>
+                            <option value="video" ${explType==='video'?'selected':''}>Vidéo MP4 (URL)</option>
+                          </select>
+                          <label class="text-xs px-2.5 py-1.5 rounded-lg bg-amber-500/25 hover:bg-amber-500/40 border border-amber-400/40 text-amber-100 cursor-pointer font-bold">
+                            📁 Image PC
+                            <input type="file" accept="image/*" class="hidden" onchange="handleStudioExplanationFile(event)" />
+                          </label>
+                          ${explType !== 'none' && explUrl ? `<button type="button" onclick="clearQuestionExplanationMedia()" class="text-xs px-2 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/35 text-red-200 font-bold" title="Retirer le média">🗑️</button>` : ''}
+                        </div>
+                      </div>
+
+                      ${explType !== 'none' ? `
+                        <input type="url" value="${escapeHTML(explUrl && !explUrl.startsWith('data:') ? explUrl : '')}"
+                          placeholder="${explType === 'youtube' ? 'https://www.youtube.com/watch?v=...' : explType === 'video' ? 'https://exemple.com/explication.mp4' : (explUrl && explUrl.startsWith('data:') ? 'Image importée depuis le PC (collez une URL pour remplacer)' : 'https://exemple.com/image.jpg')}"
+                          class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-amber-400/40 focus:border-amber-300 focus:outline-none text-xs"
+                          oninput="updateQField('explanationMediaUrl', this.value.trim()); renderStudioList();"
+                          onchange="renderStudioEditor(); renderStudioList();" />
+                        ${explType === 'image' && explUrl ? `
+                          <img src="${escapeHTML(explUrl)}" alt="Image explicative"
+                            onclick="openIllustrationZoom(this.src, 'Image explicative')"
+                            class="max-h-40 rounded-xl mx-auto object-contain shadow-lg border border-white/15 cursor-zoom-in bg-slate-950/40" />
+                        ` : ''}
+                      ` : ''}
+                    </div>
+
+                    <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer pt-1">
+                      <input type="checkbox" ${q.explanationShowOnMobile !== false ? 'checked' : ''} class="w-4 h-4 accent-amber-400"
+                        onchange="updateQField('explanationShowOnMobile', this.checked)" />
+                      <span>Afficher aussi le texte / l'image d'explication sur les smartphones</span>
+                    </label>
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          })() : ''}
         </div>
       `;
     }
@@ -1810,7 +2149,11 @@
       testPinPos = null;
       const colors = ['kahoot-red', 'kahoot-blue', 'kahoot-yellow', 'kahoot-green'];
       const shapes = ['▲', '◆', '●', '■'];
-      const header = `<h4 class="text-center font-black text-base mb-2">${escapeHTML(q.title || 'Sans titre')}</h4>`;
+      const testIllu = getQuestionIllustrationForMobile(q);
+      const header = `
+        <h4 class="text-center font-black text-base mb-2">${escapeHTML(q.title || 'Sans titre')}</h4>
+        ${testIllu ? `<img src="${escapeHTML(testIllu)}" alt="Illustration" class="max-h-40 rounded-2xl mx-auto mb-2 object-contain shadow-lg border border-white/10" />` : ''}
+      `;
 
       if (q.type === 'slide') {
         body.innerHTML = `${header}<div class="glass-light rounded-2xl p-5 text-sm text-slate-200 whitespace-pre-line">${escapeHTML(q.body || '')}</div><p class="text-center text-xs text-slate-400">Sur smartphone : écran passif « Regardez l'écran principal ».</p>`;
@@ -1937,7 +2280,26 @@
         ok = true; detail = `Réponse enregistrée : ${val === 'DRAWING' ? 'Dessin prêt à être envoyé' : escapeHTML(String(val))}`;
       }
 
-      fb.innerHTML = `<div class="mt-3 p-3.5 rounded-2xl text-center font-extrabold text-sm animate-pop ${ok ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'}">${ok ? '✅ ' : '❌ '}${detail}</div>`;
+      let explPreviewHTML = '';
+      if (hasQuestionExplanation(q)) {
+        const eTitle = q.explanationTitle && q.explanationTitle.trim() ? q.explanationTitle.trim() : 'Pour aller plus loin';
+        const eType = q.explanationMediaType || 'none';
+        const eUrl = q.explanationMediaUrl || '';
+        let eMediaHTML = '';
+        if (eType === 'image' && eUrl) {
+          eMediaHTML = `<img src="${escapeHTML(eUrl)}" alt="Explication" class="max-h-36 rounded-xl mx-auto object-contain border border-white/15" />`;
+        } else if ((eType === 'youtube' || eType === 'video') && eUrl) {
+          eMediaHTML = `<div class="px-3 py-2 rounded-xl bg-slate-900/80 border border-amber-400/30 text-xs text-amber-200 font-bold">🎬 Vidéo explicative diffusée sur l'écran principal</div>`;
+        }
+        explPreviewHTML = `
+          <div class="mt-3 p-4 rounded-2xl glass-light border border-amber-400/40 text-left space-y-2 animate-pop">
+            <div class="text-xs font-extrabold text-amber-300">💡 ${escapeHTML(eTitle)}</div>
+            ${q.explanationText ? `<p class="text-xs text-slate-200 whitespace-pre-line leading-relaxed">${escapeHTML(q.explanationText)}</p>` : ''}
+            ${eMediaHTML}
+          </div>
+        `;
+      }
+      fb.innerHTML = `<div class="mt-3 p-3.5 rounded-2xl text-center font-extrabold text-sm animate-pop ${ok ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'}">${ok ? '✅ ' : '❌ '}${detail}</div>${explPreviewHTML}`;
     };
 
     // ==================== RULES, MUSIC & JOKERS MODAL ====================
@@ -2150,6 +2512,7 @@
         if (hostPhase === 'lobby') renderHostLobbyPlayers();
         else if (hostPhase === 'preview') sendQuestionPreviewToPlayer(p);
         else if (hostPhase === 'question' && !hostAnswers[p.id]) sendCurrentQuestionToPlayer(p);
+        else if (hostPhase === 'explanation') sendQuestionExplanationToPlayer(p);
       }
       else if (msg.type === 'use_joker') {
         const p = hostPlayers[msg.playerId];
@@ -2319,6 +2682,7 @@
         qType: q.type,
         typeLabel: TYPE_LABELS[q.type] || q.type,
         title: q.title || '',
+        illustrationUrl: getQuestionIllustrationForMobile(q),
         secondsLeft: Math.max(1, hostPreviewLeft || totalSec),
         totalSeconds: totalSec,
         qNum: hostQIdx + 1,
@@ -2330,16 +2694,18 @@
       const stage = document.getElementById('host-stage');
       const totalSec = Math.max(1, hostPreviewTotal || QUESTION_PREVIEW_SECONDS);
       const pct = Math.max(0, Math.min(100, (hostPreviewLeft / totalSec) * 100));
+      const illu = getQuestionIllustration(q);
       stage.innerHTML = `
-        <div class="w-full max-w-4xl mx-auto text-center space-y-8 animate-pop py-6">
+        <div class="w-full max-w-4xl mx-auto text-center space-y-6 animate-pop py-4">
           <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-fuchsia-500/20 border border-fuchsia-400/40 text-fuchsia-200 text-sm font-extrabold">
             <span>${TYPE_LABELS[q.type] || q.type}</span>
             <span class="opacity-50">•</span>
             <span>Écran ${hostQIdx + 1} / ${hostQuiz.questions.length}</span>
           </div>
 
-          <div class="glass rounded-3xl p-8 sm:p-12 shadow-2xl border border-white/15">
+          <div class="glass rounded-3xl p-6 sm:p-10 shadow-2xl border border-white/15 space-y-5">
             <h2 class="text-3xl sm:text-5xl font-black leading-tight text-white">${escapeHTML(q.title || 'Préparez-vous !')}</h2>
+            ${illu ? `<img src="${escapeHTML(illu)}" alt="Illustration" class="max-h-64 rounded-2xl mx-auto shadow-xl object-contain border border-white/15" />` : ''}
           </div>
 
           <div class="max-w-md mx-auto space-y-3">
@@ -2447,6 +2813,7 @@
         choices: q.choices || [],
         min: q.min, max: q.max,
         mediaUrl: q.type === 'pin' ? q.mediaUrl : '',
+        illustrationUrl: getQuestionIllustrationForMobile(q),
         puzzleItems: q.type === 'puzzle' ? (q.items || []).map((text, origIdx) => ({ origIdx, text })).sort(() => Math.random() - 0.5) : [],
         jokers: p.jokers,
         jokersEnabled: !!hostQuiz.rules?.jokers?.enabled,
@@ -2461,16 +2828,38 @@
       }
     }
 
+    function renderHostIllustration(q) {
+      const illu = getQuestionIllustration(q);
+      if (!illu) return '';
+      return `
+        <div class="flex justify-center">
+          <img src="${escapeHTML(illu)}" alt="Illustration" onclick="openIllustrationZoom(this.src, 'Illustration')"
+            title="Cliquer pour agrandir"
+            class="max-h-64 rounded-2xl mx-auto shadow-xl object-contain border border-white/15 cursor-zoom-in" />
+        </div>
+      `;
+    }
+
     function renderHostMedia(q) {
-      if (!q.mediaUrl || q.mediaType === 'none' || q.type === 'pin') return '';
-      if (q.mediaType === 'image') return `<img src="${escapeHTML(q.mediaUrl)}" class="max-h-56 rounded-2xl mx-auto shadow-lg object-contain" />`;
-      if (q.mediaType === 'audio') return `<audio id="host-media-audio" src="${escapeHTML(q.mediaUrl)}" controls autoplay class="mx-auto"></audio>`;
-      if (q.mediaType === 'video') return `<video id="host-media-video" src="${escapeHTML(q.mediaUrl)}" controls autoplay playsinline class="w-full max-w-lg max-h-64 rounded-2xl mx-auto shadow-lg bg-black"></video>`;
-      if (q.mediaType === 'youtube') {
-        const ytId = extractYoutubeId(q.mediaUrl);
-        if (ytId) return `<iframe id="host-media-yt" onload="initHostYoutubeBridge(this)" class="w-full max-w-lg aspect-video rounded-2xl mx-auto" src="${buildYoutubeEmbedUrl(ytId)}" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
+      const illuHTML = renderHostIllustration(q);
+      let mediaHTML = '';
+      if (q.mediaUrl && q.mediaType !== 'none' && q.type !== 'pin') {
+        if (q.mediaType === 'image') {
+          // Éviter le doublon si déjà affiché en tant qu'illustration principale
+          if (getQuestionIllustration(q) !== String(q.mediaUrl).trim()) {
+            mediaHTML = `<img src="${escapeHTML(q.mediaUrl)}" class="max-h-56 rounded-2xl mx-auto shadow-lg object-contain" />`;
+          }
+        } else if (q.mediaType === 'audio') {
+          mediaHTML = `<audio id="host-media-audio" src="${escapeHTML(q.mediaUrl)}" controls autoplay class="mx-auto"></audio>`;
+        } else if (q.mediaType === 'video') {
+          mediaHTML = `<video id="host-media-video" src="${escapeHTML(q.mediaUrl)}" controls autoplay playsinline class="w-full max-w-lg max-h-64 rounded-2xl mx-auto shadow-lg bg-black"></video>`;
+        } else if (q.mediaType === 'youtube') {
+          const ytId = extractYoutubeId(q.mediaUrl);
+          if (ytId) mediaHTML = `<iframe id="host-media-yt" onload="initHostYoutubeBridge(this)" class="w-full max-w-lg aspect-video rounded-2xl mx-auto" src="${buildYoutubeEmbedUrl(ytId)}" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
+        }
       }
-      return '';
+      if (!illuHTML && !mediaHTML) return '';
+      return `<div class="space-y-3">${illuHTML}${mediaHTML}</div>`;
     }
 
     // ==================== BUZZER MEDIA PAUSE / RESUME (v4.4) ====================
@@ -2939,19 +3328,141 @@
         resultBody = `<div class="glass rounded-3xl p-8 text-center max-w-xl mx-auto"><p class="text-xs uppercase text-slate-400 font-bold mb-2">Moyenne</p><p class="text-5xl font-black text-cyan-300">${avg}</p></div>`;
       }
 
+      const hasExpl = hasQuestionExplanation(q);
+      const nextStepLabel = hostQIdx >= hostQuiz.questions.length - 1 ? 'Podium Final 🏆' : 'Classement Top 5 ▶';
       stage.innerHTML = `
         <div class="w-full space-y-6 animate-pop text-center">
           <h2 class="text-2xl sm:text-3xl font-black">${escapeHTML(q.title)}</h2>
           ${resultBody}
-          <div class="flex justify-center gap-3">
-            <button onclick="showHostLeaderboard()" class="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-purple-600 font-black text-base btn-3d">
-              ${hostQIdx >= hostQuiz.questions.length - 1 ? 'Podium Final 🏆' : 'Classement Top 5 ▶'}
-            </button>
+          <div class="flex flex-wrap justify-center gap-3">
+            ${hasExpl ? `
+              <button onclick="showHostExplanation()" class="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-base shadow-xl btn-3d">
+                💡 Étayer la réponse (Explication) ▶
+              </button>
+              <button onclick="showHostLeaderboard()" class="px-5 py-3.5 rounded-2xl glass-light hover:bg-white/20 font-bold text-sm text-slate-200">
+                Passer → ${nextStepLabel}
+              </button>
+            ` : `
+              <button onclick="showHostLeaderboard()" class="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-purple-600 font-black text-base btn-3d">
+                ${nextStepLabel}
+              </button>
+            `}
           </div>
         </div>
       `;
       if (q.type === 'drawing' || q.type === 'wordcloud' || q.type === 'open') renderHostLiveSubmissions();
     }
+
+    // ==================== POST-ANSWER EXPLANATION STAGE (v4.4.6) ====================
+    function getCorrectAnswerSummaryText(q) {
+      if (!q) return '';
+      if (q.type === 'qcm') {
+        const corr = (q.correctIndices || []).map(i => (q.choices || [])[i]).filter(Boolean);
+        return corr.length ? corr.join(' / ') : '';
+      }
+      if (q.type === 'tf') return (q.correctIndices || [0])[0] === 0 ? 'Vrai' : 'Faux';
+      if (q.type === 'short') return q.acceptedAnswers || '';
+      if (q.type === 'slider') return `${q.target} (± ${q.tolerance ?? 0})`;
+      if (q.type === 'puzzle') return (q.items || []).filter(Boolean).join(' → ');
+      return '';
+    }
+
+    function sendQuestionExplanationToPlayer(p) {
+      const q = hostQuiz?.questions?.[hostQIdx];
+      if (!q || !p?.conn?.open) return;
+      if (q.explanationShowOnMobile === false) return;
+      const eType = q.explanationMediaType || 'none';
+      const eUrl = q.explanationMediaUrl || '';
+      p.conn.send({
+        type: 'question_explanation',
+        questionTitle: q.title || '',
+        correctSummary: getCorrectAnswerSummaryText(q),
+        title: (q.explanationTitle && q.explanationTitle.trim()) ? q.explanationTitle.trim() : 'Pour aller plus loin',
+        text: q.explanationText || '',
+        imageUrl: eType === 'image' ? eUrl : '',
+        hasVideoOnHost: (eType === 'youtube' || eType === 'video') && Boolean(eUrl)
+      });
+    }
+
+    window.showHostExplanation = () => {
+      const q = hostQuiz?.questions?.[hostQIdx];
+      if (!q || !hasQuestionExplanation(q)) {
+        showHostLeaderboard();
+        return;
+      }
+      hostPhase = 'explanation';
+      const eTitle = (q.explanationTitle && q.explanationTitle.trim()) ? q.explanationTitle.trim() : 'Pour aller plus loin';
+      const eText = q.explanationText || '';
+      const eType = q.explanationMediaType || 'none';
+      const eUrl = q.explanationMediaUrl || '';
+      const correctSummary = getCorrectAnswerSummaryText(q);
+
+      if ((eType === 'youtube' || eType === 'video') && eUrl) {
+        stopBgMusic(true);
+      }
+
+      let mediaHTML = '';
+      if (eType === 'image' && eUrl) {
+        mediaHTML = `
+          <div class="flex justify-center">
+            <img src="${escapeHTML(eUrl)}" alt="Explication" data-zoom-title="${escapeHTML(eTitle)}" onclick="openIllustrationZoom(this.src, this.dataset.zoomTitle)"
+              title="Cliquer pour agrandir"
+              class="max-h-80 rounded-2xl mx-auto shadow-2xl object-contain border border-white/15 cursor-zoom-in bg-slate-950/40" />
+          </div>
+        `;
+      } else if (eType === 'video' && eUrl) {
+        mediaHTML = `<video src="${escapeHTML(eUrl)}" controls autoplay playsinline class="w-full max-w-2xl max-h-[380px] rounded-2xl mx-auto shadow-2xl bg-black border border-white/15"></video>`;
+      } else if (eType === 'youtube' && eUrl) {
+        const ytId = extractYoutubeId(eUrl);
+        if (ytId) {
+          mediaHTML = `<iframe class="w-full max-w-2xl aspect-video rounded-2xl mx-auto shadow-2xl border border-white/15" src="${buildYoutubeEmbedUrl(ytId)}" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
+        }
+      }
+
+      Object.values(hostPlayers).forEach(p => sendQuestionExplanationToPlayer(p));
+
+      const nextStepLabel = hostQIdx >= hostQuiz.questions.length - 1 ? 'Podium Final 🏆' : 'Classement Top 5 ▶';
+      document.getElementById('host-stage').innerHTML = `
+        <div class="w-full max-w-4xl mx-auto space-y-5 animate-pop text-center">
+          <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/20 border border-amber-400/45 text-amber-200 text-xs font-extrabold uppercase tracking-wider">
+            <span>💡 ${escapeHTML(eTitle)}</span>
+          </div>
+
+          <h2 class="text-xl sm:text-3xl font-black text-white leading-tight">${escapeHTML(q.title)}</h2>
+
+          ${correctSummary ? `
+            <div class="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 text-sm font-extrabold">
+              <span>✅ Bonne réponse :</span>
+              <span class="text-white">${escapeHTML(correctSummary)}</span>
+            </div>
+          ` : ''}
+
+          <div class="glass rounded-3xl p-6 sm:p-8 space-y-5 border border-amber-400/25 shadow-2xl">
+            ${mediaHTML}
+            ${eText ? `<p class="text-base sm:text-xl text-slate-100 leading-relaxed whitespace-pre-line max-w-3xl mx-auto">${escapeHTML(eText)}</p>` : ''}
+          </div>
+
+          <div class="flex flex-wrap justify-center gap-3 pt-1">
+            <button onclick="returnToHostResults()" class="px-5 py-3 rounded-2xl glass-light hover:bg-white/20 font-bold text-sm text-slate-200">
+              ← Revenir aux résultats
+            </button>
+            <button onclick="showHostLeaderboard()" class="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-purple-600 font-black text-base btn-3d">
+              ${nextStepLabel}
+            </button>
+          </div>
+        </div>
+      `;
+    };
+
+    window.returnToHostResults = () => {
+      const q = hostQuiz?.questions?.[hostQIdx];
+      if (!q) return;
+      hostPhase = 'results';
+      if (!hostMuted && extractYoutubeId(hostQuiz?.rules?.ambientYoutubeUrl)) {
+        startBgMusic('lobby');
+      }
+      renderHostResultsStage(q);
+    };
 
     window.showHostLeaderboard = () => {
       if (hostQIdx >= hostQuiz.questions.length - 1) {
@@ -2959,6 +3470,9 @@
         return;
       }
       hostPhase = 'leaderboard';
+      if (!hostMuted && extractYoutubeId(hostQuiz?.rules?.ambientYoutubeUrl)) {
+        startBgMusic('lobby');
+      }
       const top5 = Object.values(hostPlayers).sort((a, b) => b.score - a.score).slice(0, 5);
       document.getElementById('host-stage').innerHTML = `
         <div class="w-full max-w-2xl space-y-5 animate-pop">
@@ -3373,6 +3887,7 @@
               ${msg.qNum && msg.qTotal ? `<span class="opacity-50">•</span><span>${msg.qNum}/${msg.qTotal}</span>` : ''}
             </div>
             <h3 class="text-xl sm:text-2xl font-black leading-snug text-white">${escapeHTML(msg.title || "Lisez la question sur l'écran principal !")}</h3>
+            ${msg.illustrationUrl ? `<img src="${escapeHTML(msg.illustrationUrl)}" alt="Illustration" class="max-h-44 rounded-2xl mx-auto shadow-lg object-contain border border-white/15" />` : ''}
             <div class="space-y-2.5 pt-2">
               <div class="flex items-center justify-center gap-2">
                 <span class="text-xs font-bold text-slate-300">Préparez-vous...</span>
@@ -3464,6 +3979,24 @@
           </div>
         `;
       }
+      else if (msg.type === 'question_explanation') {
+        clearPlayerPreviewTimer();
+        document.getElementById('player-stage').innerHTML = `
+          <div class="glass rounded-3xl p-5 sm:p-6 text-center space-y-4 animate-pop border border-amber-400/40">
+            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs font-extrabold">
+              <span>💡 ${escapeHTML(msg.title || 'Pour aller plus loin')}</span>
+            </div>
+            ${msg.correctSummary ? `
+              <div class="px-3 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-xs font-extrabold text-emerald-200">
+                ✅ ${escapeHTML(msg.correctSummary)}
+              </div>
+            ` : ''}
+            ${msg.imageUrl ? `<img src="${escapeHTML(msg.imageUrl)}" alt="Explication" class="max-h-48 rounded-2xl mx-auto object-contain shadow-lg border border-white/15" />` : ''}
+            ${msg.text ? `<p class="text-sm text-slate-100 leading-relaxed whitespace-pre-line">${escapeHTML(msg.text)}</p>` : ''}
+            ${msg.hasVideoOnHost ? `<div class="px-3 py-2 rounded-xl bg-slate-900/80 border border-cyan-400/30 text-xs font-bold text-cyan-200">🎬 Regardez la vidéo sur l'écran principal</div>` : ''}
+          </div>
+        `;
+      }
       else if (msg.type === 'game_over') {
         clearPlayerPreviewTimer();
         const idx = (msg.leaderboard || []).findIndex(x => x.id === playerProfile.id);
@@ -3532,15 +4065,20 @@
       playerConn.send({ type: 'use_joker', playerId: playerProfile.id, joker });
     };
 
+    function renderPlayerIllustrationHTML(q) {
+      if (!q || !q.illustrationUrl) return '';
+      return `<img src="${escapeHTML(q.illustrationUrl)}" alt="Illustration" class="max-h-40 rounded-2xl mx-auto mb-3 shadow-lg object-contain border border-white/15" />`;
+    }
+
     function renderPlayerQuestion(q) {
       const stage = document.getElementById('player-stage');
-      const titleHTML = q.title ? `<h3 class="text-center font-extrabold text-base mb-3">${escapeHTML(q.title)}</h3>` : '';
+      const titleHTML = (q.title ? `<h3 class="text-center font-extrabold text-base mb-2.5">${escapeHTML(q.title)}</h3>` : '') + renderPlayerIllustrationHTML(q);
       const jokersHTML = renderPlayerJokersBar(q);
       const colors = ['kahoot-red', 'kahoot-blue', 'kahoot-yellow', 'kahoot-green'];
       const shapes = ['▲', '◆', '●', '■'];
 
       if (q.qType === 'slide') {
-        stage.innerHTML = `<div class="glass rounded-3xl p-8 text-center"><div class="text-5xl mb-3">👀</div><p class="font-extrabold text-lg">Regardez l'écran principal</p></div>`;
+        stage.innerHTML = `<div class="glass rounded-3xl p-6 sm:p-8 text-center space-y-3">${renderPlayerIllustrationHTML(q)}<div class="text-5xl">👀</div><p class="font-extrabold text-lg">Regardez l'écran principal</p></div>`;
         return;
       }
 
@@ -3649,7 +4187,7 @@
       const t = idx + dir;
       if (t < 0 || t >= playerPuzzleOrder.length) return;
       [playerPuzzleOrder[idx], playerPuzzleOrder[t]] = [playerPuzzleOrder[t], playerPuzzleOrder[idx]];
-      const titleHTML = playerCurrentQ.title ? `<h3 class="text-center font-extrabold text-base mb-3">${escapeHTML(playerCurrentQ.title)}</h3>` : '';
+      const titleHTML = (playerCurrentQ.title ? `<h3 class="text-center font-extrabold text-base mb-2.5">${escapeHTML(playerCurrentQ.title)}</h3>` : '') + renderPlayerIllustrationHTML(playerCurrentQ);
       renderPlayerPuzzleUI(titleHTML + renderPlayerJokersBar(playerCurrentQ));
     };
 
