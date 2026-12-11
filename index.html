@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>MouaHoot! v4.4.7 — Quiz Interactif Temps Réel</title>
+  <title>MouaHoot! v4.4.8 — Quiz Interactif Temps Réel</title>
 
   <!-- Tailwind CSS & Google Fonts (Inter) -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -57,6 +57,35 @@
       50% { box-shadow: 0 0 0 24px rgba(239, 68, 68, 0); }
     }
     .buzz-pulse { animation: pulseBuzz 1.6s infinite; }
+    @keyframes floatEmojiUp {
+      0% {
+        transform: translate(-50%, 0) scale(0.45) rotate(0deg);
+        opacity: 0;
+      }
+      12% {
+        opacity: 1;
+        transform: translate(calc(-50% + var(--drift-mid, 0px)), -12vh) scale(1.12) rotate(var(--rot-mid, 6deg));
+      }
+      75% {
+        opacity: 0.95;
+      }
+      100% {
+        transform: translate(calc(-50% + var(--drift-x, 0px)), -78vh) scale(0.95) rotate(var(--rot-end, -8deg));
+        opacity: 0;
+      }
+    }
+    .floating-emoji-item {
+      position: absolute;
+      bottom: -16px;
+      will-change: transform, opacity;
+      animation: floatEmojiUp var(--dur, 2.8s) cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes emojiTapPop {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.28); }
+      100% { transform: scale(1); }
+    }
+    .emoji-tapped { animation: emojiTapPop 0.25s ease-out; }
     /* Custom scrollbar */
     ::-webkit-scrollbar { width: 7px; height: 7px; }
     ::-webkit-scrollbar-track { background: rgba(15,23,42,0.4); }
@@ -81,6 +110,9 @@
 
   <!-- Confetti Canvas -->
   <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-[80] hidden"></canvas>
+
+  <!-- Ephemeral Emoji Reactions Layer (Host v4.4.8) -->
+  <div id="host-reactions-layer" class="fixed inset-0 pointer-events-none overflow-hidden z-[75]"></div>
 
   <!-- Hidden YouTube Ambient Music Container (Host) -->
   <div id="host-yt-ambient-container" class="fixed -left-[9999px] -top-[9999px] w-1 h-1 overflow-hidden pointer-events-none"></div>
@@ -519,6 +551,7 @@
       </div>
       <div class="flex items-center gap-2">
         <button id="host-mute-btn" onclick="toggleHostMute()" class="px-3 py-1.5 rounded-xl glass-light hover:bg-white/15 text-sm font-bold" title="Couper/Activer le son">🔊 Son</button>
+        <button id="host-reactions-btn" onclick="toggleHostReactions()" class="px-3 py-1.5 rounded-xl glass-light hover:bg-white/15 text-sm font-bold" title="Activer/Masquer les réactions émojis des joueurs">✨ Émojis</button>
         <button onclick="openRulesModal()" id="host-lobby-rules-btn" class="px-3 py-1.5 rounded-xl glass-light hover:bg-white/15 text-sm font-bold">⚙️ Règles & Musique</button>
         <button onclick="confirmQuitHost()" class="px-3 py-1.5 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-red-200 text-sm font-bold">Quitter</button>
       </div>
@@ -588,8 +621,8 @@
     import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // ==================== VERSION & BUILD CONSTANTS ====================
-    const APP_VERSION = "v4.4.7";
-    const APP_BUILD_DATE = "11/12/2026 à 19:00";
+    const APP_VERSION = "v4.4.8";
+    const APP_BUILD_DATE = "11/12/2026 à 19:15";
     document.getElementById("app-version-badge").textContent = `MouaHoot! ${APP_VERSION} • Code du ${APP_BUILD_DATE}`;
 
     // Configuration PeerJS robuste partagée (STUN Google + Twilio)
@@ -675,6 +708,22 @@
     let hostBuzzerEliminated = new Set();
     let hostBuzzerPausedMedia = { mediaEls: [], ytQuestion: false, ytAmbient: false, bgSynth: false };
     let hostYtQuestionState = null;
+    const REACTION_EMOJIS = [
+      { emoji: '🔥', label: 'Feu' },
+      { emoji: '😂', label: 'Rire' },
+      { emoji: '👏', label: 'Bravo' },
+      { emoji: '❤️', label: 'Cœur' },
+      { emoji: '🤯', label: 'Choqué' },
+      { emoji: '😱', label: 'Panique' },
+      { emoji: '🎉', label: 'Fête' },
+      { emoji: '🤔', label: 'Doute' },
+      { emoji: '😈', label: 'Diable' },
+      { emoji: '💩', label: 'Caca' }
+    ];
+    const ALLOWED_REACTION_SET = new Set(REACTION_EMOJIS.map(r => r.emoji));
+    let hostReactionsEnabled = true;
+    let hostPlayerLastReactionAt = {};
+    let playerLastReactionAt = 0;
     let hostMuted = false;
     let hostPodiumStep = 0; // 0: none, 1: 3rd, 2: 2nd, 3: 1st
     let hostAmbientYtActiveId = null;
@@ -843,6 +892,58 @@
       else if (extractYoutubeId(hostQuiz?.rules?.ambientYoutubeUrl)) startBgMusic('lobby');
     };
 
+    window.toggleHostReactions = () => {
+      hostReactionsEnabled = !hostReactionsEnabled;
+      const btn = document.getElementById('host-reactions-btn');
+      if (btn) btn.textContent = hostReactionsEnabled ? '✨ Émojis' : '🚫 Émojis';
+      if (!hostReactionsEnabled) clearHostReactionsLayer();
+      showToast(hostReactionsEnabled ? 'Réactions émojis activées à l\'écran.' : 'Réactions émojis masquées.', 'info');
+    };
+
+    function clearHostReactionsLayer() {
+      const layer = document.getElementById('host-reactions-layer');
+      if (layer) layer.innerHTML = '';
+    }
+
+    function spawnHostReactionEmoji(emoji, senderName = '', senderAvatar = '') {
+      if (!hostReactionsEnabled || !ALLOWED_REACTION_SET.has(emoji)) return;
+      const hostView = document.getElementById('view-host');
+      const layer = document.getElementById('host-reactions-layer');
+      if (!layer || !hostView || hostView.classList.contains('hidden')) return;
+
+      // Plafond anti-surcharge : 45 émojis simultanés maximum
+      while (layer.childElementCount >= 45) {
+        layer.firstElementChild.remove();
+      }
+
+      const el = document.createElement('div');
+      el.className = 'floating-emoji-item flex flex-col items-center select-none';
+      const leftPct = 8 + Math.random() * 84;
+      const driftMid = Math.round((Math.random() - 0.5) * 60);
+      const driftEnd = Math.round((Math.random() - 0.5) * 140);
+      const rotMid = Math.round((Math.random() - 0.5) * 24);
+      const rotEnd = Math.round((Math.random() - 0.5) * 34);
+      const durSec = (2.4 + Math.random() * 1.1).toFixed(2);
+      const sizeRem = (2.5 + Math.random() * 1.15).toFixed(2);
+
+      el.style.left = `${leftPct}%`;
+      el.style.setProperty('--drift-mid', `${driftMid}px`);
+      el.style.setProperty('--drift-x', `${driftEnd}px`);
+      el.style.setProperty('--rot-mid', `${rotMid}deg`);
+      el.style.setProperty('--rot-end', `${rotEnd}deg`);
+      el.style.setProperty('--dur', `${durSec}s`);
+
+      el.innerHTML = `
+        <span style="font-size:${sizeRem}rem; line-height:1; filter:drop-shadow(0 6px 14px rgba(0,0,0,0.45));">${emoji}</span>
+        ${senderName ? `<span class="mt-0.5 px-2 py-0.5 rounded-full bg-slate-950/75 border border-white/15 text-[10px] font-extrabold text-slate-100 whitespace-nowrap shadow">${senderAvatar ? senderAvatar + ' ' : ''}${escapeHTML(senderName)}</span>` : ''}
+      `;
+
+      const cleanup = () => { if (el.parentNode) el.remove(); };
+      el.addEventListener('animationend', cleanup, { once: true });
+      setTimeout(cleanup, (parseFloat(durSec) * 1000) + 400);
+      layer.appendChild(el);
+    }
+
     // ==================== UI HELPERS (TOAST, MODAL, VIEWS) ====================
     function showToast(msg, type = 'info') {
       const colors = {
@@ -911,12 +1012,12 @@
     function buildDemoQuiz() {
       return {
         id: 'quiz_' + Date.now(),
-        title: 'Quiz Démo Complet (14 modes — v4.4.7)',
+        title: 'Quiz Démo Complet (14 modes — v4.4.8)',
         updatedAt: Date.now(),
         rules: defaultRules(),
         questions: [
           {
-            id: 'q1', type: 'slide', title: 'Bienvenue dans le Quiz Démo MouaHoot! v4.4.7 🎯',
+            id: 'q1', type: 'slide', title: 'Bienvenue dans le Quiz Démo MouaHoot! v4.4.8 🎯',
             body: 'Ce quiz vous permet de tester les 14 types d\'écrans disponibles : QCM, Vrai/Faux, Réponse courte, Curseur, Puzzle, Place le pin\'s, Buzzer, Dessin, Sondage, Échelles, Nuage de mots et Question ouverte.',
             timer: 0, pointsMult: 0, mediaType: 'none', mediaUrl: ''
           },
@@ -2404,6 +2505,8 @@
       if (!hostQuiz.rules) hostQuiz.rules = defaultRules();
       hostPlayers = {};
       hostAnswers = {};
+      hostPlayerLastReactionAt = {};
+      clearHostReactionsLayer();
       hostPhase = 'lobby';
       hostQIdx = 0;
       hostPodiumStep = 0;
@@ -2646,6 +2749,19 @@
         if (totalP > 0 && Object.keys(hostAnswers).length >= totalP && q.type !== 'drawing') {
           finishCurrentQuestion();
         }
+      }
+      else if (msg.type === 'reaction') {
+        const p = hostPlayers[msg.playerId];
+        if (!p || !ALLOWED_REACTION_SET.has(msg.emoji)) return;
+        const curQ = hostQuiz?.questions?.[hostQIdx];
+        const isWaitingOrResultsPhase = ['lobby', 'preview', 'results', 'explanation', 'leaderboard', 'podium'].includes(hostPhase);
+        const isWaitingDuringQuestion = hostPhase === 'question' && (curQ?.type === 'slide' || !!hostAnswers[p.id] || hostBuzzerEliminated.has(p.id));
+        if (!isWaitingOrResultsPhase && !isWaitingDuringQuestion) return;
+
+        const now = Date.now();
+        if (now - (hostPlayerLastReactionAt[p.id] || 0) < 250) return;
+        hostPlayerLastReactionAt[p.id] = now;
+        spawnHostReactionEmoji(msg.emoji, p.name, p.avatar);
       }
     }
 
@@ -3711,6 +3827,7 @@
 
     window.quitHostToDashboard = () => {
       clearHostPreviewTimer();
+      clearHostReactionsLayer();
       closeHostQrModal();
       hostBuzzerWinner = null;
       hostBuzzerEliminated = new Set();
@@ -3995,6 +4112,7 @@
               <p class="text-sm text-slate-300">Regardez votre pseudo sur l'écran principal...</p>
             </div>
             <div id="p-waiting-jokers">${renderPlayerWaitingJokersBar()}</div>
+            ${renderPlayerReactionsBar("Envoyez une réaction sur l'écran principal")}
           </div>
         `;
       }
@@ -4053,6 +4171,7 @@
               <p class="text-[11px] text-cyan-300 font-semibold">Les réponses / actions arrivent...</p>
             </div>
             <div id="p-preview-jokers">${renderPlayerPreviewJokersBar(playerPreviewQ)}</div>
+            ${renderPlayerReactionsBar("Réagissez en attendant", true)}
           </div>
         `;
         playerPreviewTimer = setInterval(() => {
@@ -4158,6 +4277,7 @@
               ${msg.rank ? `<p class="text-sm font-bold opacity-90">Vous êtes actuellement ${msg.rank}e</p>` : ''}
             </div>
             <div id="p-waiting-jokers">${renderPlayerWaitingJokersBar()}</div>
+            ${renderPlayerReactionsBar("Réagissez aux résultats")}
           </div>
         `;
       }
@@ -4185,6 +4305,7 @@
               ${msg.hasVideoOnHost ? `<div class="px-3 py-2 rounded-xl bg-slate-900/80 border border-cyan-400/30 text-xs font-bold text-cyan-200">🎬 Regardez la vidéo sur l'écran principal</div>` : ''}
             </div>
             <div id="p-waiting-jokers">${renderPlayerWaitingJokersBar()}</div>
+            ${renderPlayerReactionsBar("Réagissez à l'explication")}
           </div>
         `;
       }
@@ -4196,16 +4317,51 @@
         const idx = (msg.leaderboard || []).findIndex(x => x.id === playerProfile.id);
         const me = msg.leaderboard[idx];
         document.getElementById('player-stage').innerHTML = `
-          <div class="glass rounded-3xl p-8 text-center space-y-4 animate-pop">
-            <div class="text-6xl">🏆</div>
-            <h3 class="text-3xl font-black">Partie terminée !</h3>
-            <p class="text-xl font-extrabold text-amber-300">${idx >= 0 ? `Vous terminez ${idx + 1}e` : ''}</p>
-            <p class="text-2xl font-black text-fuchsia-300">${me ? me.score : 0} pts</p>
-            <button onclick="showView('view-home')" class="px-6 py-3 rounded-xl glass-light font-bold text-sm">Retour à l'accueil</button>
+          <div class="space-y-4 animate-pop">
+            <div class="glass rounded-3xl p-8 text-center space-y-4">
+              <div class="text-6xl">🏆</div>
+              <h3 class="text-3xl font-black">Partie terminée !</h3>
+              <p class="text-xl font-extrabold text-amber-300">${idx >= 0 ? `Vous terminez ${idx + 1}e` : ''}</p>
+              <p class="text-2xl font-black text-fuchsia-300">${me ? me.score : 0} pts</p>
+              <button onclick="showView('view-home')" class="px-6 py-3 rounded-xl glass-light font-bold text-sm">Retour à l'accueil</button>
+            </div>
+            ${renderPlayerReactionsBar("Réagissez au podium final")}
           </div>
         `;
       }
     }
+
+    function renderPlayerReactionsBar(subtitle = "Réactions éphémères", compact = false) {
+      return `
+        <div class="${compact ? 'pt-3 border-t border-white/10 space-y-2' : 'glass rounded-2xl p-3.5 text-center space-y-2.5 border border-white/15'}">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-300">✨ ${escapeHTML(subtitle)}</div>
+          <div class="grid grid-cols-5 gap-1.5">
+            ${REACTION_EMOJIS.map((r, idx) => `
+              <button type="button" onclick="sendPlayerReaction(${idx}, this)" title="${escapeHTML(r.label)}" aria-label="${escapeHTML(r.label)}"
+                class="py-2 rounded-xl glass-light hover:bg-white/20 active:scale-90 transition text-2xl leading-none flex items-center justify-center shadow-sm">
+                ${r.emoji}
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    window.sendPlayerReaction = (idx, btnEl) => {
+      const item = REACTION_EMOJIS[idx];
+      if (!item || !playerConn?.open) return;
+      const now = Date.now();
+      if (now - playerLastReactionAt < 350) return;
+      playerLastReactionAt = now;
+      try {
+        playerConn.send({ type: 'reaction', playerId: playerProfile.id, emoji: item.emoji });
+      } catch (e) {}
+      if (btnEl) {
+        btnEl.classList.remove('emoji-tapped');
+        void btnEl.offsetWidth;
+        btnEl.classList.add('emoji-tapped');
+      }
+    };
 
     function renderPlayerWaitingJokersBar() {
       if (!playerJokersEnabled || !playerCanPrearmJokers) return '';
@@ -4303,14 +4459,18 @@
             <p class="text-sm font-bold opacity-95 pt-1">Vous ne pouvez plus re-buzzer sur cette question.</p>
             <p class="text-xs opacity-80">En attente des autres joueurs...</p>
           </div>
+          <div class="mt-4">${renderPlayerReactionsBar("Réagissez en attendant")}</div>
         `;
       } else {
         stage.innerHTML = `
-          <div class="glass rounded-3xl p-8 text-center space-y-3 animate-pop border border-red-400/50 bg-red-500/15">
-            <div class="text-6xl">🚫</div>
-            <h3 class="text-2xl font-black text-red-300">Buzzer bloqué</h3>
-            <p class="text-sm text-slate-200 font-semibold">Vous ne pouvez plus re-buzzer sur cette question.</p>
-            <p class="text-xs text-slate-400">En attente des autres joueurs...</p>
+          <div class="space-y-4 animate-pop">
+            <div class="glass rounded-3xl p-8 text-center space-y-3 border border-red-400/50 bg-red-500/15">
+              <div class="text-6xl">🚫</div>
+              <h3 class="text-2xl font-black text-red-300">Buzzer bloqué</h3>
+              <p class="text-sm text-slate-200 font-semibold">Vous ne pouvez plus re-buzzer sur cette question.</p>
+              <p class="text-xs text-slate-400">En attente des autres joueurs...</p>
+            </div>
+            ${renderPlayerReactionsBar("Réagissez en attendant")}
           </div>
         `;
       }
@@ -4344,7 +4504,12 @@
       const shapes = ['▲', '◆', '●', '■'];
 
       if (q.qType === 'slide') {
-        stage.innerHTML = `<div class="glass rounded-3xl p-6 sm:p-8 text-center space-y-3">${renderPlayerIllustrationHTML(q)}<div class="text-5xl">👀</div><p class="font-extrabold text-lg">Regardez l'écran principal</p></div>`;
+        stage.innerHTML = `
+          <div class="space-y-4 animate-pop">
+            <div class="glass rounded-3xl p-6 sm:p-8 text-center space-y-3">${renderPlayerIllustrationHTML(q)}<div class="text-5xl">👀</div><p class="font-extrabold text-lg">Regardez l'écran principal</p></div>
+            ${renderPlayerReactionsBar("Envoyez une réaction sur l'écran principal")}
+          </div>
+        `;
         return;
       }
 
@@ -4519,10 +4684,13 @@
       if (playerCurrentQ?.qType !== 'buzzer') {
         playerScreenMode = 'answered';
         document.getElementById('player-stage').innerHTML = `
-          <div class="glass rounded-3xl p-8 text-center space-y-3 animate-pop">
-            <div class="text-5xl animate-bounce">⏳</div>
-            <h3 class="text-2xl font-black">Réponse envoyée !</h3>
-            <p class="text-sm text-slate-300">En attente des autres joueurs...</p>
+          <div class="space-y-4 animate-pop">
+            <div class="glass rounded-3xl p-8 text-center space-y-3">
+              <div class="text-5xl animate-bounce">⏳</div>
+              <h3 class="text-2xl font-black">Réponse envoyée !</h3>
+              <p class="text-sm text-slate-300">En attente des autres joueurs...</p>
+            </div>
+            ${renderPlayerReactionsBar("Réagissez en attendant les autres")}
           </div>
         `;
       }
